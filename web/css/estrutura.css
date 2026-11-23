@@ -38,7 +38,8 @@
   .dashboard-page nav.tabs a.active::before {
     content: ""; position: absolute; left: 5px; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--gold);
   }
-  .dashboard-page .dash-screen { margin-left: var(--rail-w); }
+  .dashboard-page .dash-screen,
+  .dashboard-page footer.disclaimer { margin-left: var(--rail-w); } /* o aviso legal não fica embaixo do menu */
 }
 
 /* ---------------- comandos da tabela dos 72 testes ---------------- */

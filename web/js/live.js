@@ -1162,13 +1162,15 @@
     // Só o caminho do servidor: o prompt não leva número do motor; o servidor executa as ferramentas (lib/ai/tools.js).
     return intro + '\n\nComo trabalhar:\n1. Chame obter_leitura_tecnica e consultar_banco_de_setups.\n2. Chame detalhar_setup para cada setup com gatilho nos últimos 3 candles (no máximo 2). Se nenhum disparou, detalhe o de menor p-valor.\n3. Escreva o relatório. Se quiser, passe o texto em verificar_vocabulario antes de responder.\n\n' + PROMPT_RULES + '\n\n' + PROMPT_FORMAT;
   }
+  // Conta do provedor sem crédito ou sem chave: o Argos AI está configurado e integrado, só a geração de texto não foi liberada.
+  const AI_NAO_LIBERADO = 'O Argos AI está configurado e integrado, mas a geração de texto ainda não foi liberada nesta versão. O relatório do motor, com os mesmos números, segue disponível na outra aba.';
   const AI_ERR = {
     rate_limited: 'Muitas chamadas seguidas ou limite de uso atingido. Tente de novo em alguns minutos.',
     refused: 'O pedido foi recusado. O relatório do motor segue disponível na outra aba.', empty_completion: 'O Argos AI não produziu texto. Tente de novo.',
     prompt_too_large: 'Dados grandes demais para uma chamada.', data_unavailable: 'O servidor não conseguiu carregar os dados do motor agora. Nenhum texto foi gerado; tente de novo em instantes.', tool_limit: 'O Argos AI pediu consultas demais ao motor. Tente de novo.', invalid_tool_call: 'O provedor de IA pediu uma consulta inválida. Tente de novo.', upstream_error: 'Falha temporária de conexão. O texto parcial foi mantido; tente de novo.', cancelled: 'Interrompido.',
-    unauthorized: 'Código de acesso ausente ou incorreto.', insufficient_balance: 'O Argos AI está indisponível agora. Tente de novo mais tarde.',
-    not_configured: 'O Argos AI está indisponível agora. Tente de novo mais tarde.', bad_request: 'O Argos AI está indisponível agora. Tente de novo mais tarde.',
-    provider_auth: 'O Argos AI está indisponível agora. Tente de novo mais tarde.'
+    unauthorized: 'Código de acesso ausente ou incorreto.', insufficient_balance: AI_NAO_LIBERADO,
+    not_configured: AI_NAO_LIBERADO, bad_request: 'O Argos AI está indisponível agora. Tente de novo mais tarde.',
+    provider_auth: AI_NAO_LIBERADO
   };
 
   // ------------------------------------ Argos AI via servidor próprio (deploy Vercel)
