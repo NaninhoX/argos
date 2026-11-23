@@ -122,6 +122,15 @@
     }
   }
 
+  // Primeira vez de uma série na tela: espera o ao vivo (Binance ou base da Stratum) por até LIVE_WAIT_MS. `first` resolve
+  // true se os candles novos chegaram a tempo e false no teto; `p` é a busca inteira, para trocar o desenho quando ela terminar.
+  const LIVE_WAIT_MS = 2500;
+  function liveFirst(sym, tf) {
+    const p = refreshLive(sym, tf).catch(() => false);
+    const first = Promise.race([p.then(() => true), new Promise((res) => setTimeout(() => res(false), LIVE_WAIT_MS))]);
+    return { p, first };
+  }
+
   // ------------------------------------------------------------- gráfico
   let chart = null, S = {}, markersApi = null;
   const PRICE_FMT = { type: 'custom', minMove: 0.01, formatter: (p) => fmtN(p, 2) };
@@ -1405,9 +1414,19 @@
     if (window.ArgosCarga) await window.ArgosCarga.serie(sym, tf); // séries de candles carregam sob demanda (js/carregador.js)
     state.urlOn = true;
     state.sym = sym; state.tf = tf; setPressed('lvAsset', sym); setPressed('lvTf', tf);
+    // Série que ainda não veio ao vivo: espera os candles novos (até LIVE_WAIT_MS) com a análise anterior esmaecida, em vez de
+    // desenhar o snapshot de setembro e trocar depois. Já ao vivo: desenha na hora e só atualiza.
+    const lf = entry(sym, tf).source === 'live' ? null : liveFirst(sym, tf);
+    if (lf) {
+      if (state.A) staleOn();
+      const pronto = await lf.first;
+      if (state.sym !== sym || state.tf !== tf) return; // outra troca chegou durante a espera: é ela quem roda
+      if (!pronto) lf.p.then((ch) => { if (ch && state.sym === sym && state.tf === tf) run(false, true); else if (state.A) renderSource(); });
+    }
     const w = settle(); if (w !== true && !(await w)) return; // outra troca chegou durante a pintura: é ela quem roda
     try { await run(false, false, sel); } catch (e) { staleOff(); throw e; }
-    refreshLive(sym, tf).then((ch) => { if (ch && state.sym === sym && state.tf === tf) run(false, true); else renderSource(); });
+    if (!lf) refreshLive(sym, tf).then((ch) => { if (ch && state.sym === sym && state.tf === tf) run(false, true); else renderSource(); });
+    else staleOff();
   }
   // Abre a plataforma já no recorte de um caso (site → Ao vivo), com a regra de saída padrão
   async function openCase(sym, tf, setupId) {
@@ -1597,15 +1616,19 @@
     $('lvAiNote').textContent = SERVER_LLM ? '' : 'Neste arquivo, o relatório é redigido pelo motor determinístico, com os mesmos números. A camada Argos AI (LLM) roda na versão publicada da plataforma.';
     const urlSetup = readUrl(); // pergunta da URL (se houver) antes de ler os campos da regra de saída
     buildChart(); bind(); readCfg(); renderFoot(); buildShare(); buildRegs();
-    run(true, false, urlSetup);
+    initCapabilities();
+    // A primeira análise espera os candles ao vivo (até LIVE_WAIT_MS), com o esqueleto de carregamento na tela; antes ela
+    // desenhava o snapshot de setembro e trocava segundos depois, mostrando um preço antigo nesse intervalo.
+    const s0 = state.sym, t0 = state.tf, lf = liveFirst(s0, t0);
+    lf.first.then((pronto) => {
+      if (state.A) return; // a pessoa trocou de ativo ou tempo gráfico durante a espera: switchTo já desenhou
+      run(true, false, urlSetup);
+      if (!pronto) lf.p.then((ch) => { if (ch && state.sym === s0 && state.tf === t0) run(false, true); else renderSource(); });
+    });
     setTimeout(renderRegimeScreen, 60);
     // A tela Regime usa as séries diárias: completa com os candles novos (Binance ou base da Stratum) e redesenha se algo mudou.
     Promise.all(['BTCUSDT', 'ETHUSDT', 'SOLUSDT'].map((sy) => refreshLive(sy, '1d').catch(() => false))).then((r) => { if (r.some(Boolean)) renderRegimeScreen(); });
-    initCapabilities();
-    {
-      refreshLive(state.sym, state.tf).then((ch) => { if (ch) run(false, true); else renderSource(); });
-      state.liveTimer = setInterval(() => { if (document.visibilityState !== 'visible') return; const s0 = state.sym, t0 = state.tf; refreshLive(s0, t0).then((ch) => { if (ch && s0 === state.sym && t0 === state.tf) run(false, true); }); }, 60000);
-    }
+    state.liveTimer = setInterval(() => { if (document.visibilityState !== 'visible') return; const s1 = state.sym, t1 = state.tf; refreshLive(s1, t1).then((ch) => { if (ch && s1 === state.sym && t1 === state.tf) run(false, true); }); }, 60000);
   }
   window.ArgosLive = {
     init, onShow, openCase, run: () => run(true, true), state,
