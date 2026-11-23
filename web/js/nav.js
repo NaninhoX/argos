@@ -15,7 +15,10 @@
     else if (!h) showPage('landing', true);
   }
   window.addEventListener('popstate', routeFromHash);
-  function showPage(which, silent) {
+  function canViewTransition() {
+    return typeof document.startViewTransition === 'function' && window.ArgosMotion && window.ArgosMotion.enabled;
+  }
+  function applyPage(which, silent) {
     if (!silent) {
       if (which === 'landing') setHash('');
       else { var cur0 = document.querySelector('.dash-screen.visible'); setHash((cur0 && SCREEN_HASH[cur0.id.replace('dash-', '')]) || '#ao-vivo'); }
@@ -27,6 +30,17 @@
     document.getElementById('nav-landing').setAttribute('aria-pressed', which === 'landing' ? 'true' : 'false');
     document.getElementById('nav-dashboard').setAttribute('aria-pressed', which === 'dashboard' ? 'true' : 'false');
     window.scrollTo(0, 0);
+  }
+  function showPage(which, silent, useTransition) {
+    var landing = document.getElementById('page-landing');
+    var switching = landing && ((which === 'dashboard' && landing.classList.contains('visible')) || (which === 'landing' && !landing.classList.contains('visible')));
+    if (which === 'dashboard' && window.ArgosCarga) window.ArgosCarga.plataforma();
+    if (switching && (!silent || useTransition) && canViewTransition()) {
+      try { document.startViewTransition(function () { applyPage(which, silent); }); }
+      catch (e) { applyPage(which, silent); }
+    } else {
+      applyPage(which, silent);
+    }
     if (which === 'dashboard') { var cur = document.querySelector('.dash-screen.visible'); if (cur) afterTab(cur.id.replace('dash-', '')); }
   }
   // A plataforma é carregada na primeira abertura (js/carregador.js, ADR 0011); até lá a tela mostra o esqueleto.
@@ -79,8 +93,8 @@
       dashTabs[to].focus();
     });
   });
-  function openLive() { showPage('dashboard', true); switchDashTab('live'); }
-  function openTab(screen) { showPage('dashboard', true); switchDashTab(screen); }
+  function openLive() { showPage('dashboard', true, true); switchDashTab('live'); }
+  function openTab(screen) { showPage('dashboard', true, true); switchDashTab(screen); }
   function openCase(sym, tf, id) { openLive(); comPlataforma(function () { if (window.ArgosLive && window.ArgosLive.openCase) window.ArgosLive.openCase(sym, tf, id); }); }
   // Botões e links do site (sem onclick no HTML, por causa da política de conteúdo): data-acao, data-caso e data-tela.
   document.addEventListener('click', function (e) {

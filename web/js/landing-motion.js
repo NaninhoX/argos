@@ -2,13 +2,14 @@
 
    Este arquivo só monta as linhas do tempo. O visual mora em css/landing-motion.css e o tempo corre por
    transition-delay (--m-delay), não por setTimeout, então não depende da thread principal.
-   Entrada das seções ([data-reveal]) e contadores ([data-count]) são ligados sozinhos por motion.js.
+   Entrada das seções ([data-reveal]), máscaras de gráficos (.svg-reveal-wrap[data-reveal]) e contadores ([data-count])
+   são ligados sozinhos por motion.js.
 
    Sequências (ms a partir do início):
-   - herói (uma vez por visita): marca 0–650, linhas do cartão 520–1240, pausa, veredito 1900, fim ~2300;
+   - herói (uma vez por visita): marca 0–650, linhas do cartão 520–1240, pausa, veredito (carimbo) 1900, fim ~2300;
    - matriz (uma vez por visita, ao entrar na tela): legenda e onda por coluna 0–560, pausa de 500,
      as células que resistem ao ajuste 1478, fim ~2040;
-   - como funciona (cada etapa, ao entrar na tela): número e linha em escada de 440 ms, fim ~1640.
+   - como funciona (cada etapa, ao entrar na tela): número e fio em escada curta de 120 ms.
    Determinístico: nenhum valor sorteado, nenhum número é calculado aqui. */
 (function () {
   'use strict';
@@ -98,23 +99,17 @@
   }
 
   // ------------------------------------------------------------ 5. como funciona
-  var HOW = { step: 440, line: 80 }; // número 01 em 0; a linha até o 02 corre de 80 a 500; o 02 acende em 440; e assim por diante
-
-  function columnsOf(list) {
-    var tracks = window.getComputedStyle(list).gridTemplateColumns;
-    return tracks && tracks !== 'none' ? Math.max(1, tracks.split(/\s+/).length) : 1;
-  }
+  var HOW = { step: 110, line: 70 };
 
   function setupHow() {
     var list = $('.how-steps[data-seq="how"]');
     if (!list || !M.enabled) return;
     var items = Array.prototype.filter.call(list.children, function (el) { return el.tagName === 'LI'; });
     M.claim(list);
-    items.forEach(function (li, i) {
-      // cada etapa acende quando entra na tela; em quatro colunas as quatro entram juntas e o atraso faz a escada
-      M.whenSeen(li, function () {
-        guard(list, function () {
-          var j = i % columnsOf(list), numberAt = j * HOW.step, lineAt = numberAt + HOW.line;
+    M.whenSeen(list, function () {
+      guard(list, function () {
+        items.forEach(function (li, i) {
+          var numberAt = i * HOW.step, lineAt = numberAt + HOW.line;
           if (M.frozen) {
             if (numberAt <= M.freezeMs) li.classList.add('hw-n');
             if (lineAt <= M.freezeMs) li.classList.add('hw-l');
@@ -122,10 +117,14 @@
           }
           li.style.setProperty('--hw-nd', numberAt + 'ms');
           li.style.setProperty('--hw-ld', lineAt + 'ms');
-          void list.offsetWidth; // o estado escondido precisa existir antes da troca
+          void list.offsetWidth;
           li.classList.add('hw-n');
           li.classList.add('hw-l');
         });
+        if (!M.frozen) {
+          var total = Math.max(0, items.length - 1) * HOW.step + HOW.line + M.DUR.data + 60;
+          window.setTimeout(function () { list.classList.add('seq-done'); }, total);
+        }
       });
     });
   }

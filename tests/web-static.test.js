@@ -12,11 +12,11 @@ const PAGES = ['index.html', 'verificar.html', 'saude.html', 'correcoes.html'];
 // engine.js e os dados são gerados por tools/build-web.mjs; o teste não exige que já tenham sido gerados.
 const local = (ref) => !/^(https?:|data:|#|mailto:|javascript:)/.test(ref) && ref !== '';
 
-test('index.html: sem CSS embutido; as folhas entram por <link>, na ordem da cascata', () => {
+test('index.html: sem CSS embutido; as folhas da landing entram por <link>, na ordem da cascata', () => {
   const html = read('index.html');
   assert.doesNotMatch(html, /<style[\s>]/, 'o CSS do index.html mora em web/css/');
   const sheets = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map((m) => m[1]);
-  const order = ['css/fonts.css', 'css/base.css', 'css/landing.css', 'css/platform.css'];
+  const order = ['css/fonts.css', 'css/base.css', 'css/landing.css'];
   assert.deepEqual(sheets.filter((s) => order.includes(s)), order);
 });
 
@@ -72,7 +72,12 @@ test('carregador da plataforma (ADR 0011): todo script que ele pede existe, e as
   const buildSrc = readFileSync(join(WEB, '..', 'tools', 'build-web.mjs'), 'utf8');
   for (const p of paths.filter((x) => x.startsWith('js/') && generated.includes(x))) assert.ok(buildSrc.includes(p.slice('js/'.length)), `${p}: gerado, mas tools/build-web.mjs não o produz`);
   for (const p of paths.filter((x) => x.startsWith('js/') && !generated.includes(x))) assert.ok(existsSync(join(WEB, p)), p);
-  // a landing não carrega a plataforma: nenhum desses scripts entra direto no index.html
+  // a landing não carrega a plataforma (nem scripts nem CSS pesados): nenhum desses entra direto no index.html
   const html = read('index.html');
-  for (const p of ['js/live.js', 'js/platform.js', 'js/engine.js', 'js/vendor/lightweight-charts.js']) assert.ok(!html.includes(`src="${p}`), `index.html carrega ${p} direto`);
+  const cssPaths = [...src.matchAll(/'(css\/[^'?]+\.css)(?:\?v=[0-9a-f]+)?'/g)].map((m) => m[1]);
+  assert.ok(cssPaths.includes('css/platform.css'), 'carregador.js deve carregar css/platform.css sob demanda (ADR 0011)');
+  for (const p of cssPaths) assert.ok(existsSync(join(WEB, p)), p);
+  for (const p of ['css/platform.css', 'css/heatmap.css', 'css/platform-motion.css', 'js/live.js', 'js/platform.js', 'js/engine.js', 'js/vendor/lightweight-charts.js']) {
+    assert.ok(!html.includes(`"${p}`), `index.html carrega ${p} direto`);
+  }
 });

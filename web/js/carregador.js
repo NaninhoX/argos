@@ -1,17 +1,22 @@
-// Carregador da plataforma (ADR 0011): a landing não baixa a plataforma. Na primeira vez que alguém abre a plataforma
-// (botão Plataforma, link "Ao vivo" ou endereço #ao-vivo, #sandbox...), entram o gráfico, o motor, as telas e só as
-// séries de candles necessárias; as outras séries vêm depois, em segundo plano.
+// Carregador da plataforma (ADR 0011): a landing não baixa a plataforma (nem os CSS nem os scripts dela).
+// Na primeira vez que alguém abre a plataforma (botão Plataforma, link "Ao vivo" ou endereço #ao-vivo, #sandbox...),
+// entram as folhas de estilo da plataforma, o gráfico, o motor, as telas e só as séries de candles necessárias;
+// as outras séries vêm depois, em segundo plano.
 // Global ArgosCarga: plataforma() → Promise (resolve com a plataforma iniciada); serie(sym, tf) → Promise.
 // Os endereços abaixo são literais de propósito: tools/versionar-web.mjs acrescenta ?v=<hash> a cada um no deploy.
 (function (root) {
   'use strict';
   var doc = root.document;
+  // folhas de estilo da plataforma, na ordem exata da cascata
+  var ESTILOS = [
+    'css/platform.css', 'css/extras.css', 'css/heatmap.css', 'css/platform-motion.css'
+  ];
   // na ordem em que precisam rodar (cada um depende de globais dos anteriores)
   var NUCLEO_ANTES = [
     'js/vendor/lightweight-charts.js', 'data/study.js', 'js/engine.js', 'js/regime-view.js', 'js/pine-reader.js',
     'js/analysis-summary.js', 'js/url-state.js' // js/config.js já vem com a landing (o formulário de contato usa)
   ];
-  var NUCLEO_DEPOIS = ['js/live.js', 'js/heatmap.js', 'js/platform.js']; // platform-motion.js já vem com a landing
+  var NUCLEO_DEPOIS = ['js/platform-motion.js', 'js/live.js', 'js/heatmap.js', 'js/platform.js'];
   var SERIES = {
     BTCUSDT_1h: 'data/snapshot/BTCUSDT_1h.js', BTCUSDT_4h: 'data/snapshot/BTCUSDT_4h.js', BTCUSDT_1d: 'data/snapshot/BTCUSDT_1d.js',
     ETHUSDT_1h: 'data/snapshot/ETHUSDT_1h.js', ETHUSDT_4h: 'data/snapshot/ETHUSDT_4h.js', ETHUSDT_1d: 'data/snapshot/ETHUSDT_1d.js',
@@ -20,6 +25,21 @@
   var DIARIAS = ['BTCUSDT_1d', 'ETHUSDT_1d', 'SOLUSDT_1d']; // a tela Regime usa as três desde o início
 
   var pedidos = {};
+  /** Injeta um stylesheet preservando a ordem (inserido antes de css/estrutura.css quando presente) e devolve Promise. */
+  function estilo(href) {
+    if (pedidos[href]) return pedidos[href];
+    pedidos[href] = new Promise(function (ok, falha) {
+      var link = doc.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = href;
+      link.onload = function () { ok(); };
+      link.onerror = function () { delete pedidos[href]; falha(new Error('não carregou ' + href)); };
+      var estrutura = doc.querySelector('link[rel="stylesheet"][href^="css/estrutura.css"]');
+      if (estrutura && estrutura.parentNode) estrutura.parentNode.insertBefore(link, estrutura);
+      else doc.head.appendChild(link);
+    });
+    return pedidos[href];
+  }
   /** Injeta um script (ordem de execução preservada entre os injetados) e devolve uma Promise do carregamento. */
   function script(src) {
     if (pedidos[src]) return pedidos[src];
@@ -51,9 +71,9 @@
   function plataforma() {
     if (plataformaPronta) return plataformaPronta;
     var iniciais = [seriePedida()].concat(DIARIAS).filter(function (k, i, a) { return a.indexOf(k) === i; });
-    // tudo injetado de uma vez, com async=false: baixa em paralelo e roda na ordem da lista
-    var todos = NUCLEO_ANTES.concat(iniciais.map(function (k) { return SERIES[k]; }), NUCLEO_DEPOIS);
-    plataformaPronta = Promise.all(todos.map(script)).then(function () {
+    // folhas de estilo entram antes de estrutura.css; scripts entram com async=false (baixa em paralelo, executa em ordem)
+    var todosScripts = NUCLEO_ANTES.concat(iniciais.map(function (k) { return SERIES[k]; }), NUCLEO_DEPOIS);
+    plataformaPronta = Promise.all(ESTILOS.map(estilo).concat(todosScripts.map(script))).then(function () {
       if (root.ArgosLive) root.ArgosLive.init();
       // o resto das séries em segundo plano, para a troca de ativo ou tempo gráfico não esperar a rede
       var resto = Object.keys(SERIES).filter(function (k) { return iniciais.indexOf(k) < 0; });
@@ -64,5 +84,5 @@
     return plataformaPronta;
   }
 
-  root.ArgosCarga = { plataforma: plataforma, serie: serie, arquivos: { nucleo: NUCLEO_ANTES.concat(NUCLEO_DEPOIS), series: SERIES } };
+  root.ArgosCarga = { plataforma: plataforma, serie: serie, arquivos: { estilos: ESTILOS, nucleo: NUCLEO_ANTES.concat(NUCLEO_DEPOIS), series: SERIES } };
 })(window);

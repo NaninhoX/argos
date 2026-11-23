@@ -21,4 +21,5 @@ test('assinatura "Research & Analytics" em todas as páginas com a marca', () =>
     if (!html.includes('stratum-lockup')) continue;
     assert.doesNotMatch(html, /<span class="sl-sub">RESEARCH<\/span>/, p);
   }
+  assert.doesNotMatch(ler('js/live.js'), /Stratum Research(?! &(?:amp;)? Analytics)/, 'live.js deve usar Stratum Research & Analytics');
 });

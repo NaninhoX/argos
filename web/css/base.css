@@ -1,4 +1,4 @@
-/* Argos · base: variáveis, reset, tipografia e a barra Site / Plataforma. Carrega antes de landing.css e platform.css. */
+/* Argos · base: variáveis, reset, tipografia, gráficos compartilhados e a barra Site / Plataforma. Carrega antes de landing.css e platform.css. */
 
   /* Tema Papel (padrão), a mesma paleta do vídeo explicativo. Textos com 4,5:1 ou mais sobre --bg e --bg-elevated;
      linhas de gráfico e bordas de campo com 3:1 ou mais (WCAG 1.4.11). O tema escuro fica logo abaixo, em [data-theme="dark"]. */
@@ -6,6 +6,7 @@
     color-scheme: light;
     --control-line: #8E8571;
     --bg: #F5F2EA;
+    --bg-band: #EFE9DB;
     --bg-elevated: #FFFDF8;
     --bg-panel: #FFFDF8;
     --navy: #F8F4EB;          /* painel rebaixado dentro de um cartão */
@@ -15,6 +16,11 @@
     --gold: #B08D3E;          /* dourado de marca: fios, marcadores e item ativo; não é cor de texto */
     --gold-bright: #7A5D1A;   /* dourado para texto (4,5:1 ou mais também sobre fundo tingido de dourado) */
     --gold-text: #7A5D1A;     /* dourado de marca quando é texto */
+    --gold-dim: rgba(176, 141, 62, 0.13);
+    --green-dim: rgba(95, 163, 126, 0.12);
+    --amber: #C9A227;
+    --amber-dim: rgba(201, 162, 39, 0.12);
+    --red-dim: rgba(196, 84, 74, 0.13);
     --st-good: #1F7A4D; --st-warn: #8A6A10; --st-bad: #B5452F; --st-none: #6B7686; /* símbolos de veredito: 3:1 ou mais sobre o próprio fundo tingido */
     --ink: #1E2A3A;
     --ink-dim: #4E5A6A;
@@ -42,6 +48,11 @@
     --shadow-c: #7A6A4C;
     --glow: rgba(30, 42, 58, 0.04);   /* clarão de fundo da landing */
 
+    /* Escala de elevação em 3 níveis (Fluent 2 em Papel) */
+    --elev-1: 0 1px 2px rgba(30, 42, 58, 0.05), 0 0 0 1px rgba(30, 42, 58, 0.08);
+    --elev-2: 0 12px 30px -10px rgba(30, 42, 58, 0.12), 0 0 0 1px rgba(30, 42, 58, 0.09);
+    --elev-3: 0 28px 56px -18px rgba(30, 42, 58, 0.18), 0 0 0 1px rgba(176, 141, 62, 0.22);
+
     --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', Arial, sans-serif;
     --serif: 'Source Serif 4', Cambria, Georgia, serif;
     --mono: 'JetBrains Mono', 'Courier New', monospace;
@@ -55,6 +66,7 @@
     color-scheme: dark;
     --control-line: #6B788B;
     --bg: #0D1420;
+    --bg-band: #101927;
     --bg-elevated: #141E2C;
     --bg-panel: #101927;
     --navy: #1E2A3A;
@@ -63,7 +75,12 @@
     --grid-line: #22303F;
     --gold: #B08D3E;
     --gold-bright: #D4B15C;
-    --gold-text: #B08D3E;
+    --gold-text: #D4B15C;
+    --gold-dim: rgba(176, 141, 62, 0.16);
+    --green-dim: rgba(95, 163, 126, 0.14);
+    --amber: #C9A227;
+    --amber-dim: rgba(201, 162, 39, 0.14);
+    --red-dim: rgba(196, 84, 74, 0.16);
     --st-good: #3DAA6E; --st-warn: #C9A227; --st-bad: #DA5F55; --st-none: #8D97A6;
     --ink: #E8E3D8;
     --ink-dim: #9BA4B2;
@@ -89,41 +106,82 @@
     --scrim: rgba(6, 10, 16, 0.85);
     --shadow-c: #000000;
     --glow: rgba(30, 42, 58, 0.5);
+    --elev-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    --elev-2: 0 14px 32px -10px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    --elev-3: 0 28px 56px -18px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(212, 177, 92, 0.24);
   }
   * { box-sizing: inherit; }
+  html {
+    scroll-behavior: smooth;
+    overflow-x: clip;
+    max-width: 100%;
+  }
   html, body {
     margin: 0; padding: 0;
     background: var(--bg);
     color: var(--ink);
     font-family: var(--sans);
     -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+    max-width: 100%;
   }
   ::selection { background: var(--gold); color: var(--on-gold); }
   button { font-family: inherit; cursor: pointer; }
+  [hidden] { display: none !important; }
 
   /* ============================================================
-     META NAV — switches between Landing and Dashboard app
+     GRÁFICOS DE CALIBRAÇÃO E TOOLTIP (compartilhados: site e plataforma)
+     Movidos de platform.css para manter ADR 0011 (landing sem platform.css).
+     ============================================================ */
+  .rel-svg, .roll-svg { width: 100%; height: auto; display: block; overflow: visible; font-family: var(--sans); }
+  .rel-svg .gl, .roll-svg .gl { stroke: var(--grid-line); stroke-width: 1; }
+  .roll-svg .zero { stroke: var(--ink-line); stroke-width: 1; }
+  .rel-svg .ax, .roll-svg .ax { fill: var(--ink-faint); font-size: 0.65625rem; font-family: var(--mono); }
+  .rel-svg .ax-t { fill: var(--ink-mute); font-size: 0.6875rem; font-family: var(--mono); }
+  .rel-svg .ax-note, .roll-svg .ax-note { fill: var(--ink-faint); font-size: 0.65625rem; font-family: var(--mono); }
+  .rel-svg .diag { stroke: var(--ink-line); stroke-width: 1; stroke-dasharray: 4 4; }
+  .rel-svg .rel-line { fill: none; stroke: var(--gold-bright); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .rel-svg .rel-pt .dot { fill: var(--gold-bright); stroke: var(--bg-elevated); stroke-width: 2; transform-box: fill-box; transform-origin: center; transition: transform 160ms cubic-bezier(.3, 0, .2, 1), fill 160ms; }
+  .rel-svg .rel-pt .hit { fill: transparent; cursor: pointer; }
+  .rel-svg .rel-pt { cursor: pointer; outline: none; }
+  .rel-svg .rel-pt:focus .dot { fill: var(--ink); transform: scale(1.25); }
+  @media (hover: hover) { .rel-svg .rel-pt:hover .dot { fill: var(--ink); transform: scale(1.25); } }
+  .rel-svg .rel-pt:focus-visible .dot { stroke: var(--ink); stroke-width: 3; }
+  .roll-svg .roll-line { fill: none; stroke: var(--gold-bright); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .roll-svg .area-pos { fill: rgba(61, 170, 110, 0.20); }
+  .roll-svg .area-neg { fill: rgba(218, 95, 85, 0.18); }
+  .roll-svg .cross { stroke: color-mix(in srgb, var(--ink) 45%, transparent); stroke-width: 1; opacity: 0; pointer-events: none; }
+  .roll-svg .cross-dot { fill: var(--ink); stroke: var(--bg-elevated); stroke-width: 2; opacity: 0; pointer-events: none; }
+  .viz-tip { position: fixed; z-index: 1000; max-width: 300px; pointer-events: none; background: var(--code-bg); border: 1px solid var(--navy-line); border-radius: 6px; padding: 7px 10px; font-family: var(--sans); font-size: 0.71875rem; line-height: 1.5; color: var(--ink); box-shadow: var(--elev-2); }
+
+  /* ============================================================
+     META NAV — visível na plataforma para alternar Site / Plataforma / Tema
+     (na landing não compete com a leitura nem cria faixa dupla no rodapé)
      ============================================================ */
   .meta-nav {
     position: fixed; bottom: 0; left: 0; right: 0; z-index: 999;
-    background: color-mix(in srgb, var(--bg) 97%, transparent);
+    background: color-mix(in srgb, var(--bg) 94%, transparent);
+    backdrop-filter: saturate(1.3) blur(12px);
+    -webkit-backdrop-filter: saturate(1.3) blur(12px);
     border-top: 1px solid var(--navy-line);
     padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
-    display: flex; gap: 6px; justify-content: center;
+    display: none; gap: 6px; justify-content: center;
   }
+  #page-dashboard.visible ~ .meta-nav { display: flex; }
   .meta-nav button {
     flex: 1; max-width: 140px;
     font-family: var(--sans); font-size: 0.6875rem;
     padding: 10px 8px; border-radius: 6px;
     border: 1px solid var(--navy-line); background: var(--bg-elevated); color: var(--ink-dim);
-    transition: all 0.15s;
+    transition: transform 160ms cubic-bezier(.3, 0, .2, 1), border-color 160ms, color 160ms, background 160ms;
   }
-  .meta-nav button.active { border-color: var(--gold); color: var(--gold-bright); background: rgba(176,141,62,0.12); }
+  .meta-nav button:active { transform: scale(0.97); }
+  .meta-nav button.active { border-color: var(--gold); color: var(--gold-bright); background: var(--gold-dim); }
 
-  .page { display: none; padding-bottom: 64px; }
+  .page { display: none; }
   .page.visible { display: block; }
+  #page-dashboard.page { padding-bottom: 64px; }
 
   @media (max-width: 640px) {
     .dashboard-page footer.disclaimer { margin-top: 24px; padding-bottom: 80px; }
-    #page-landing footer { padding-bottom: 80px; }
   }

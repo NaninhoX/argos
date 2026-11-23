@@ -257,3 +257,33 @@ describe('linter de linha de comando', () => {
     }
   });
 });
+
+describe('verificador client-side (web/js/live.js) alinhado a lib/compliance.js', () => {
+  const liveSrc = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'js', 'live.js'), 'utf8');
+  const ini = liveSrc.indexOf('const NEG =');
+  const fim = liveSrc.indexOf('function renderScan(');
+  assert.ok(ini > 0 && fim > ini, 'bloco scanTerms encontrado em web/js/live.js');
+  const scanTerms = new Function(`${liveSrc.slice(ini, fim)}\nreturn scanTerms;`)();
+
+  const amostras = [
+    'Vale ficar atento: momento favorável enquanto não cair.',
+    'Preço-alvo de 80 mil e alvo em US$ 70.000.',
+    'Retorno de 8% ao mês com risco zero.',
+    'Venda agora antes da queda.',
+    'O Astra e o DeepSeek V4.1 lideram.',
+    'Não hesite, compre agora.',
+    'Sem medo: venda agora.',
+    'Não recomendamos nem sugerimos operação alguma.',
+    'Material sem promessa de retorno, garantia ou oportunidade.',
+    'Regra de saída: alvo 2×ATR, stop 1×ATR, janela de 12 candles.',
+    DISCLAIMER_PADRAO
+  ];
+
+  for (const texto of amostras) {
+    test(`scanTerms coincide com scanText: ${texto.slice(0, 60)}`, () => {
+      const cli = scanTerms(texto).map(({ rule, term, index }) => ({ rule, term, index }));
+      const srv = scanText(texto).map(({ rule, term, index }) => ({ rule, term, index }));
+      assert.deepEqual(cli, srv);
+    });
+  }
+});

@@ -81,6 +81,29 @@ test('ferramentas: verificar_vocabulario usa o verificador da casa', async () =>
   assert.equal(echo.content.includes('912'), false);
   assert.equal(echo.content.includes('70.000'), false);
   assert.equal(echo.evidence, false);
+  assert.deepEqual(parse(echo), { aprovado: false, regras_acionadas: ['promessa-de-retorno', 'alvo-stop-em-preco'] });
+});
+
+test('ferramentas: verificar_vocabulario preserva regras com a letra "d" e ainda filtra nomes com dígitos', async () => {
+  const { runner } = runnerWith();
+  const casos = [
+    ['Recomendamos comprar ETH neste nível.', 'recomendacao'],
+    ['Venda agora antes da queda.', 'venda-imperativa'],
+    ['Retorno de 15% ao mês garantido.', 'promessa-de-retorno'],
+    ['Vale ficar atento: momento favorável.', 'conselho-brando']
+  ];
+  for (const [texto, regraEsperada] of casos) {
+    const res = parse(await runner.run('verificar_vocabulario', JSON.stringify({ texto })));
+    assert.equal(res.aprovado, false, texto);
+    assert.ok(res.regras_acionadas.includes(regraEsperada), `${texto}: esperava ${regraEsperada} em ${JSON.stringify(res.regras_acionadas)}`);
+    assert.ok(res.regras_acionadas.every((r) => !/\d/.test(r)), `nenhuma regra deve conter dígito: ${JSON.stringify(res.regras_acionadas)}`);
+  }
+  const filteredRunner = createToolRunner({
+    context: CTX,
+    scan: () => [{ rule: 'recomendacao' }, { rule: 'regra-com-123' }, { rule: 'venda-imperativa' }, { rule: 'v2-teste' }]
+  });
+  const filtered = parse(await filteredRunner.run('verificar_vocabulario', JSON.stringify({ texto: 'teste' })));
+  assert.deepEqual(filtered, { aprovado: false, regras_acionadas: ['recomendacao', 'venda-imperativa'] });
 });
 
 test('ferramentas: série indisponível é erro lançado, não resultado inventado', async () => {

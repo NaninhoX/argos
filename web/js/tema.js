@@ -17,10 +17,10 @@
     else doc.documentElement.removeAttribute('data-theme');
     var meta = doc.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', t === 'dark' ? '#0D1420' : '#F5F2EA');
-    var b = doc.getElementById('nav-tema');
-    if (b) {
-      b.setAttribute('aria-pressed', t === 'dark' ? 'true' : 'false');
-      b.textContent = t === 'dark' ? 'Tema claro' : 'Tema escuro';
+    var btns = doc.querySelectorAll('#nav-tema, [data-acao="tema"]');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].setAttribute('aria-pressed', t === 'dark' ? 'true' : 'false');
+      btns[i].textContent = t === 'dark' ? 'Tema claro' : 'Tema escuro';
     }
   }
   function atual() { return doc.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }

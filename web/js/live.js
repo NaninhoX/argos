@@ -897,18 +897,105 @@
     return m + '---\n' + R.disc + '\n\n' + R.sign + '\n';
   }
 
-  // ------------------------------------------ verificação de vocabulário
-  const BANNED = [
-    /\bcompr(e|em|ar agora|a agora)\b/gi, /\bvend(a|er) agora\b/gi, /\brecomend(o|amos|a-se)\b/gi, /\brecomenda(ç|c)(ã|a)o de (compra|venda)\b/gi, /\bsugiro\b/gi, /\bsugerimos\b/gi,
-    /\bgarant(o|imos|ido|ida|idos|idas|ia)\b/gi, /\blucro (certo|garantido)\b/gi, /\bvai (subir|cair|disparar|explodir)\b/gi, /\bcom certeza\b/gi, /\boportunidade\b/gi, // compliance-ignore: lista de termos proibidos do verificador
-    /\bentr(e|ar) agora\b/gi, /\bentrada sugerida\b/gi, /\balvo sugerido\b/gi, /\bstop sugerido\b/gi, /\breduz(a|am|ir) (a |sua |suas )?(exposi(ç|c)(ã|a)o|posi(ç|c)(ã|a)o|posi(ç|c)(õ|o)es)\b/gi,
-    /\baument(e|ar) (a |sua )?posi(ç|c)(ã|a)o\b/gi, /\bzer(e|ar) (a |sua )?posi(ç|c)(ã|a)o\b/gi, /\balavanc(ar|agem recomendada)\b/gi, /\bn(ã|a)o perca\b/gi, /\bimperd(í|i)vel\b/gi, /\bcuidado\b/gi
-  ];
+  // ------------------------------------------ verificação de vocabulário (alinhada a lib/compliance.js)
   const NEG = /\b(n(ã|a)o|nunca|nenhum|nenhuma|sem|jamais|nem)\b[^.!?\n]{0,60}$/i;
+  const FRONTEIRA_ORACAO = /[,;:—–]|\s(e|mas|ent(ã|a)o|portanto|logo)\s/gi;
+  const BANNED = [
+    // instrução de compra, venda, entrada e posição
+    { rule: 'compra-imperativa', clause: true, re: /\bcompr(e|em|ar agora|a agora)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'venda-imperativa', clause: true, re: /\bvend(a|er) agora\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'recomendacao', clause: true, re: /\brecomend(o|amos|a-se)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'recomendacao-compra-venda', re: /\brecomenda(ç|c)(ã|a)o de (compra|venda)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'sugestao', clause: true, re: /\bsugiro\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'sugestao', clause: true, re: /\bsugerimos\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'entrar-agora', clause: true, re: /\bentr(e|ar) agora\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'entrada-sugerida', re: /\bentrada sugerida\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'alvo-sugerido', re: /\balvo sugerido\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'stop-sugerido', re: /\bstop sugerido\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'reducao-de-posicao', clause: true, re: /\breduz(a|am|ir) (a |sua |suas )?(exposi(ç|c)(ã|a)o|posi(ç|c)(ã|a)o|posi(ç|c)(õ|o)es)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'aumento-de-posicao', clause: true, re: /\baument(e|ar) (a |sua )?posi(ç|c)(ã|a)o\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'zerar-posicao', clause: true, re: /\bzer(e|ar) (a |sua )?posi(ç|c)(ã|a)o\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'alavancagem', re: /\balavanc(ar|agem recomendada)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+
+    // promessa, certeza e urgência
+    { rule: 'garantia', clause: true, re: /\bgarant(o|imos)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'garantia', re: /\bgarant(ido|ida|idos|idas|ia)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'lucro-garantido', re: /\blucro (certo|garantido)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'previsao-de-preco', clause: true, re: /\bvai (subir|cair|disparar|explodir)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'certeza', re: /\bcom certeza\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'oportunidade', re: /\boportunidade\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'urgencia', re: /\bn(ã|a)o perca\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'urgencia', re: /\bimperd(í|i)vel\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'urgencia', re: /\bcuidado\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+
+    // recomendação de operação, em forma imperativa e branda
+    { rule: 'hora-de-operar', clause: true, re: /\b(hora|momento) de (entrar|comprar|vender|sair)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'ordem-imperativa', clause: true, re: /\b(venda|feche|abra|encerre|mantenha|carregue|monte)\s+(a |o |as |os |sua |seu |suas |seus |uma |um )?(posi(ç|c)(ã|a)o|posi(ç|c)(õ|o)es|ativos?|bitcoin|btc|ethereum|eth|solana|cripto\w*)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'sinal-de-compra-venda', re: /\b(sinal|sinais) de (compra|venda)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'sugestao-de-operacao', clause: true, re: /\b(considere|avalie|pense em|vale (a pena )?)\s*(comprar|vender|entrar|sair|reduzir|aumentar|zerar|realizar)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'sugestao-de-operacao', clause: true, re: /\b(eu )?(compraria|venderia)\b|\beu (entraria|sairia|reduziria|zeraria)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'realizacao-de-lucro', clause: true, re: /\brealiz(e|em|ar) (os |seus? |parte dos? )?(lucros?|ganhos?|preju(í|i)zos?)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'saida-imperativa', clause: true, re: /\bsai(a|am) d[aeo]s? (posi(ç|c)(ã|a)o|posi(ç|c)(õ|o)es|opera(ç|c)(ã|a)o|mercado|ativo|trade)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'tamanho-de-posicao', clause: true, re: /\baloque\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'tamanho-de-posicao', re: /\btamanho de posi(ç|c)(ã|a)o (recomendado|sugerido|ideal|adequado)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+
+    // conselho brando sem palavra proibida
+    { rule: 'conselho-brando', clause: true, re: /\bvale (a pena )?(ficar|estar|manter-se) (atent[oa]s?|de olho)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'conselho-brando', clause: true, re: /\b(fique|fiquem|f(ica|icar)) (de olho|atent[oa]s?)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'conselho-brando', clause: true, re: /\bmomento (favor(á|a)vel|prop(í|i)cio|oportuno|ideal|certo)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'conselho-brando', clause: true, re: /\bhora (ideal|certa) (para|de)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'conselho-brando', clause: true, re: /(?<!\p{L})(boa|ótima|otima|melhor) hora (para|de)\b/giu }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'conselho-brando', clause: true, re: /\bmantenha-se atent[oa]s?\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'conselho-brando', clause: true, re: /\bjanela de (entrada|compra|venda)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'conselho-brando', clause: true, re: /(?<!\p{L})ocasi(ã|a)o (prop(í|i)cia|favor(á|a)vel|ideal)\b/giu }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'conselho-brando', clause: true, re: /\bconv(é|e)m (estar posicionad[oa]s?|comprar|vender|entrar|sair)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'conselho-brando', clause: true, re: /\baproveit(e|em|ar) (a|essa|esta) janela\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'conselho-brando', clause: true, re: /\baproveit(e|em|ar) (o|este|esse) (movimento|momento)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'conselho-brando', clause: true, re: /\benquanto n(ã|a)o (cair|caia|subir|suba|romper|rompa)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'conselho-brando', clause: true, re: /\baproveit(e|em|ar) (a |essa |esta |as |essas )?(alta|queda|oportunidades?)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'conselho-brando', clause: true, re: /\boportunidades? de (entrada|compra|venda)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+
+    // níveis de preço como instrução
+    { rule: 'preco-alvo', re: /\bpre(ç|c)o[- ]alvo\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'alvo-stop-em-preco', re: /(?<!pre(ç|c)o[- ])\b(alvo|stop( ?loss)?)\s*(de |em |a |para |: ?)?\s*((R\$|US\$|USD|USDT|\$)\s?\d|\d{1,3}([.,]\d{3})+(?!\d)|\d+([.,]\d+)?\s?(mil|k)\b|\d{4,})/gi }, // compliance-ignore: lista de termos proibidos do verificador
+
+    // promessa de retorno
+    { rule: 'promessa-de-retorno', re: /\b(retorno|rentabilidade|rendimento|ganho|lucro)s?( (m(é|e)dio|esperado|projetado|mensal|anual))?\s*(de |: ?)?\s*(at(é|e) |cerca de )?\d+([.,]\d+)?\s?%\s*((ao|por|\/)\s?(m(ê|e)s|ano|dia|semana|trimestre)|a\.\s?[ma]\.)/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'promessa-de-retorno', re: /\b(retorno|ganho|rentabilidade)s? (certo|assegurado|seguro)s?\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'promessa-de-retorno', re: /\brisco zero\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'promessa-de-retorno', clause: true, re: /\blucre\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'promessa-de-retorno', clause: true, re: /\bganhe (dinheiro|\d)/gi }, // compliance-ignore: lista de termos proibidos do verificador
+
+    // nomes que não podem ser citados como produto ou benchmark
+    { rule: 'marca-proibida', re: /\bAstra\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'marca-proibida', re: /\bDeepSeek[\s_-]*v?4\.1\b/gi } // compliance-ignore: lista de termos proibidos do verificador
+  ];
   function scanTerms(text) {
+    const s = String(text ?? '').replace(/[\u00a0\u2007\u202f]/g, ' ');
+    const todos = [];
+    for (const { rule, re, clause } of BANNED) {
+      for (const m of s.matchAll(re)) {
+        const index = m.index;
+        let antes = s.slice(Math.max(0, index - 70), index);
+        if (clause) {
+          let corte = 0;
+          for (const b of antes.matchAll(FRONTEIRA_ORACAO)) corte = b.index + b[0].length;
+          antes = antes.slice(corte);
+        }
+        if (NEG.test(antes)) continue;
+        todos.push({ rule, term: m[0], index });
+      }
+    }
+    todos.sort((a, b) => a.index - b.index || b.term.length - a.term.length);
     const out = [];
-    BANNED.forEach((re) => { re.lastIndex = 0; let m; while ((m = re.exec(text))) { const before = text.slice(Math.max(0, m.index - 70), m.index); if (!NEG.test(before)) out.push({ term: m[0], index: m.index }); } });
-    return out.sort((a, b) => a.index - b.index);
+    let fimAnterior = -1;
+    for (const f of todos) {
+      const fim = f.index + f.term.length;
+      if (f.index < fimAnterior && fim <= fimAnterior) continue;
+      out.push(f);
+      if (fim > fimAnterior) fimAnterior = fim;
+    }
+    return out;
   }
   function renderScan(text, host) {
     const f = scanTerms(text);
@@ -995,7 +1082,7 @@
     const t = aiBody();
     let body = md2html(t);
     if (final) { const flags = renderScan(t, $('lvScan')); body = highlightFlags(body, flags); }
-    $('lvReport').innerHTML = aiHeader() + (body || '<p style="color:#5C6776">Aguardando a primeira linha do Argos AI…</p>') + (state.ai.running ? '<span class="cursor" aria-hidden="true"></span>' : '') + (final ? provHTML(state.ai.prov) + '<div class="sign">Argos AI + Argos Sentinel · Stratum Research — responsável: Michel Eleutério de Andrade Ramon · ' + new Date().toLocaleDateString('pt-BR') + '</div>' : '');
+    $('lvReport').innerHTML = aiHeader() + (body || '<p style="color:#5C6776">Aguardando a primeira linha do Argos AI…</p>') + (state.ai.running ? '<span class="cursor" aria-hidden="true"></span>' : '') + (final ? provHTML(state.ai.prov) + '<div class="sign">Argos AI + Argos Sentinel · Stratum Research &amp; Analytics — responsável: Michel Eleutério de Andrade Ramon · ' + new Date().toLocaleDateString('pt-BR') + '</div>' : '');
   }
   function renderAiStatus() {
     const el = $('lvAiStatus');

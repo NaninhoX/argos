@@ -1,6 +1,6 @@
 // Interações do site que não dependem da plataforma (ADR 0011: a landing não carrega a plataforma):
-// detalhe da célula da matriz do estudo, dicas (data-tip) da página inteira e leitura do gráfico móvel de calibração.
-// Saiu de js/platform.js sem mudança de comportamento; as dicas valem também para as telas da plataforma.
+// detalhe e filtro por legenda da matriz dos 72 testes, etapas interativas de Como funciona,
+// navegação acrílica ao rolar, dicas (data-tip) da página inteira e leitura dos gráficos de calibração.
 (function () {
   'use strict';
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17,6 +17,53 @@
       '<div class="mxd-f"><span>' + esc(g('win')) + '</span><a href="#ao-vivo" class="mxd-open">Reproduzir na plataforma →</a></div>';
     host.querySelector('.mxd-open').onclick = (e) => { e.preventDefault(); if (window.openCase) window.openCase(g('sym'), g('tf'), g('id')); };
   }
+
+  function navScrollInit() {
+    const nav = $('topNav'), sent = $('top-sentinel');
+    if (!nav || !sent || typeof IntersectionObserver === 'undefined') return;
+    new IntersectionObserver((entries) => {
+      nav.classList.toggle('is-scrolled', !entries[0].isIntersecting);
+    }).observe(sent);
+  }
+
+  function howStoryInit() {
+    const btns = Array.prototype.slice.call(document.querySelectorAll('#como-funciona .step-btn[data-stage]'));
+    const panels = Array.prototype.slice.call(document.querySelectorAll('#como-funciona .stage-panel[data-panel]'));
+    if (!btns.length || !panels.length) return;
+    const activate = (id) => {
+      btns.forEach((b) => {
+        const on = b.getAttribute('data-stage') === id;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      panels.forEach((p) => { p.classList.toggle('active', p.getAttribute('data-panel') === id); });
+    };
+    btns.forEach((b) => b.addEventListener('click', () => activate(b.getAttribute('data-stage'))));
+  }
+
+  function legendFilterInit(cells) {
+    const btns = Array.prototype.slice.call(document.querySelectorAll('#page-landing .mx-legend .lg[data-filter]'));
+    if (!btns.length || !cells.length) return;
+    let locked = '';
+    const apply = (cls) => {
+      cells.forEach((c) => c.classList.toggle('dim', !!(cls && !c.classList.contains(cls))));
+    };
+    btns.forEach((btn) => {
+      const f = btn.getAttribute('data-filter');
+      btn.addEventListener('mouseenter', () => { if (!locked) apply(f); });
+      btn.addEventListener('mouseleave', () => { if (!locked) apply(''); });
+      btn.addEventListener('click', () => {
+        locked = locked === f ? '' : f;
+        btns.forEach((b) => {
+          const on = b.getAttribute('data-filter') === locked;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        apply(locked);
+      });
+    });
+  }
+
   function tipInit() {
     let tip = document.getElementById('vizTip');
     if (!tip) { tip = document.createElement('div'); tip.id = 'vizTip'; tip.className = 'viz-tip'; tip.setAttribute('role', 'tooltip'); tip.hidden = true; document.body.appendChild(tip); }
@@ -24,6 +71,18 @@
     document.addEventListener('pointermove', (e) => { if (e.target.closest && e.target.closest('.roll-svg')) return; const el = e.target.closest && e.target.closest('[data-tip]'); if (el) show(el, e.clientX, e.clientY); else if (!tip.hidden && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('[data-tip]'))) tip.hidden = true; });
     document.addEventListener('focusin', (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) { const r = el.getBoundingClientRect(); show(el, r.left + r.width / 2, r.top); } });
     document.addEventListener('focusout', () => { tip.hidden = true; });
+
+    // leitura inline dos pontos de calibração na landing
+    const relTip = $('relTip');
+    if (relTip) {
+      document.querySelectorAll('#page-landing .rel-svg .rel-pt').forEach((pt) => {
+        const txt = pt.getAttribute('data-tip');
+        if (!txt) return;
+        pt.addEventListener('mouseenter', () => { relTip.textContent = txt; });
+        pt.addEventListener('focus', () => { relTip.textContent = txt; });
+      });
+    }
+
     // gráfico móvel (SVG do site): cursor vertical + leitura
     document.querySelectorAll('.roll-svg').forEach((svg) => {
       const data = JSON.parse(svg.getAttribute('data-pts') || '[]'); if (!data.length) return;
@@ -39,11 +98,15 @@
       svg.addEventListener('pointerleave', () => { cross.style.opacity = 0; dot.style.opacity = 0; tip.hidden = true; });
     });
   }
+
   function siteInit() {
-    const cells = document.querySelectorAll('.mx-cell');
+    const cells = Array.prototype.slice.call(document.querySelectorAll('.mx-cell'));
     cells.forEach((c) => c.addEventListener('click', () => mxDetail(c)));
     const def = document.querySelector('.mx-cell[data-default="1"]') || cells[0];
     if (def) mxDetail(def);
+    legendFilterInit(cells);
+    howStoryInit();
+    navScrollInit();
   }
 
   function boot() { siteInit(); tipInit(); }
