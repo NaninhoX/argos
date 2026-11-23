@@ -555,6 +555,7 @@
   .lv .panel-h { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px 10px; border-bottom: 1px solid var(--navy-line-soft); gap: 8px; }
   .lv .panel-h .t { font-size: 0.65625rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-faint); }
   .lv .panel-h .m { font-size: 0.65625rem; color: var(--ink-faint); }
+  .lv .pipe-note { margin: 0; padding: 10px 14px 0; font-size: 0.75rem; line-height: 1.45; color: var(--ink-mute); }
   .lv .regime-box { padding: 14px; border-bottom: 1px solid var(--navy-line-soft); }
   .lv .regime-chip { display: inline-flex; align-items: center; gap: 8px; font-size: 0.6875rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-dim); }
   .lv .regime-chip .sq { width: 10px; height: 10px; border-radius: 2px; }

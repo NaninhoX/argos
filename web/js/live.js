@@ -334,11 +334,11 @@
     const scan = scanTerms(reportToMarkdown(buildReport(A)));
     return {
       pesq: fmtInt(A.d.n) + ' candles ' + PAIR(state.sym) + ' ' + TF_LABEL[state.tf] + ' · Binance · ' + (gapsOf(A.d) ? gapsOf(A.d) + ' lacunas' : 'sem lacunas') + ' · indicadores e regime (' + E.REGIMES[T.regime.regime].short + ')',
-      back: '8 setups × 3.000 sorteios aleatórios · ' + act + ' ' + pl(act, 'com gatilho recente', 'com gatilho recente') + ' · ' + edge + ' com vantagem estatística',
+      back: '8 setups × 3.000 sorteios aleatórios · ' + act + ' ' + pl(act, 'com gatilho recente', 'com gatilho recente') + ' · ' + edge + ' com vantagem estatística nesta série',
       deb: dbt.pro.length + ' ' + pl(dbt.pro.length, 'argumento', 'argumentos') + ' a favor da leitura de tendência · ' + dbt.con.length + ' contra',
-      risk: 'ATR ' + fmtPct(T.atrPct, 2) + ' por candle · CVaR 5% de 1 candle ' + fmtSPct(T.cvar1bar, 2) + ' · maior queda recente ' + fmtSPct(T.maxDD, 1),
+      risk: 'ATR ' + fmtPct(T.atrPct, 2) + ' por candle · CVaR 5% de 1 candle ' + fmtSPct(T.cvar1bar, 2) + ' · maior queda nos últimos 500 candles ' + fmtSPct(T.maxDD, 1),
       exec: 'Relatório de 6 seções montado com os números do motor · nenhuma ordem é enviada, em nenhuma versão',
-      rev: 'Vocabulário verificado: ' + (scan.length ? scan.length + ' ' + pl(scan.length, 'termo sinalizado', 'termos sinalizados') : 'nenhum termo de instrução ou promessa') + ' · envio a cliente só após revisão humana'
+      rev: 'Filtro automático: ' + (scan.length ? scan.length + ' ' + pl(scan.length, 'termo sinalizado', 'termos sinalizados') : 'nenhum termo de instrução ou promessa') + ' · envio a cliente só após revisão humana'
     };
   }
   // Animação das etapas (uma por vez). pipeBusy: o laço roda; pipeK: próxima etapa do laço; pipePromise: o que run() aguarda; pipeEnd: encerra o laço à força.
