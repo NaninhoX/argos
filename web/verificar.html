@@ -80,7 +80,7 @@
     padding-top: calc(14px + env(safe-area-inset-top, 0px)); padding-bottom: 14px;
   }
   .brand {
-    display: flex; align-items: baseline; gap: 8px;
+    display: flex; align-items: baseline; gap: 8px; flex: none; white-space: nowrap;
     font-family: var(--mono); font-size: 15px; font-weight: 600; letter-spacing: 0.04em;
     text-decoration: none; color: var(--ink);
   }
@@ -116,6 +116,7 @@
     background: var(--bg-elevated); border: 1px solid var(--navy-line); border-radius: 4px;
   }
   .lookup input::placeholder { color: var(--ink-faint); }
+  .lookup .exemplo { margin: 0; font-size: 14px; color: var(--ink-dim); }
 
   .btn {
     display: inline-flex; align-items: center; justify-content: center;
@@ -226,6 +227,7 @@
     <label for="q">Id ou hash do registro</label>
     <input id="q" name="q" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="uuid ou 64 caracteres hexadecimais">
     <div><button class="btn" type="submit">Verificar</button></div>
+    <p class="exemplo">Sem um registro à mão? <a href="verificar.html?hash=192a2dc41a677a67d068fb3c8e9532e4b418190468e011315f7667d22fa614a5">Verifique um registro do Termômetro</a> (BTC/USDT 1h, 14/11/2026).</p>
   </form>
 
   <div id="msg" class="msg" role="status" aria-live="polite"></div>

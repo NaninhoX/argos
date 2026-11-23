@@ -122,13 +122,28 @@
     }
   }
 
-  // Primeira vez de uma série na tela: espera o ao vivo (Binance ou base da Stratum) por até LIVE_WAIT_MS. `first` resolve
-  // true se os candles novos chegaram a tempo e false no teto; `p` é a busca inteira, para trocar o desenho quando ela terminar.
+  // Primeira vez de uma série na tela: pede a Binance e a base da Stratum ao mesmo tempo e espera a primeira das duas, por
+  // até LIVE_WAIT_MS. A base (mesmo servidor do /api/analyze) costuma chegar antes; a Binance, quando chega, substitui.
+  // `first` resolve 'binance', 'base' ou false (teto); `p` é a busca da Binance inteira, para redesenhar quando ela terminar.
   const LIVE_WAIT_MS = 2500;
+  const drawnSource = (sym, tf) => { const en = entry(sym, tf); return en.source === 'live' ? (en.via === 'base' ? 'base' : 'binance') : 'snapshot'; };
   function liveFirst(sym, tf) {
     const p = refreshLive(sym, tf).catch(() => false);
-    const first = Promise.race([p.then(() => true), new Promise((res) => setTimeout(() => res(false), LIVE_WAIT_MS))]);
+    const base = dbSeries(sym, tf).then((db) => {
+      if (!db) return new Promise(() => {}); // sem base: a corrida fica entre a Binance e o teto
+      if (entry(sym, tf).source !== 'live') state.series[key(sym, tf)] = { d: db.d, source: 'live', via: 'base', updatedAt: Date.now() };
+      return 'base';
+    }, () => new Promise(() => {}));
+    const first = Promise.race([p.then(() => 'binance'), base, new Promise((res) => setTimeout(() => res(false), LIVE_WAIT_MS))]);
     return { p, first };
+  }
+  // Depois do primeiro desenho: quando a busca da Binance termina, redesenha se a fonte mudou (snapshot ou base → Binance).
+  function afterLive(lf, sym, tf, drawn) { // drawn: drawnSource() lido logo antes do desenho
+    lf.p.then(() => {
+      if (state.sym !== sym || state.tf !== tf) return;
+      const now = drawnSource(sym, tf);
+      if (now !== drawn && now !== 'snapshot') run(false, true); else if (state.A) renderSource();
+    });
   }
 
   // ------------------------------------------------------------- gráfico
@@ -1419,11 +1434,12 @@
     const lf = entry(sym, tf).source === 'live' ? null : liveFirst(sym, tf);
     if (lf) {
       if (state.A) staleOn();
-      const pronto = await lf.first;
+      await lf.first;
       if (state.sym !== sym || state.tf !== tf) return; // outra troca chegou durante a espera: é ela quem roda
-      if (!pronto) lf.p.then((ch) => { if (ch && state.sym === sym && state.tf === tf) run(false, true); else if (state.A) renderSource(); });
     }
     const w = settle(); if (w !== true && !(await w)) return; // outra troca chegou durante a pintura: é ela quem roda
+    const drawn = drawnSource(sym, tf);
+    if (lf) afterLive(lf, sym, tf, drawn);
     try { await run(false, false, sel); } catch (e) { staleOff(); throw e; }
     if (!lf) refreshLive(sym, tf).then((ch) => { if (ch && state.sym === sym && state.tf === tf) run(false, true); else renderSource(); });
     else staleOff();
@@ -1620,10 +1636,11 @@
     // A primeira análise espera os candles ao vivo (até LIVE_WAIT_MS), com o esqueleto de carregamento na tela; antes ela
     // desenhava o snapshot de setembro e trocava segundos depois, mostrando um preço antigo nesse intervalo.
     const s0 = state.sym, t0 = state.tf, lf = liveFirst(s0, t0);
-    lf.first.then((pronto) => {
+    lf.first.then(() => {
       if (state.A) return; // a pessoa trocou de ativo ou tempo gráfico durante a espera: switchTo já desenhou
+      const drawn = drawnSource(s0, t0);
       run(true, false, urlSetup);
-      if (!pronto) lf.p.then((ch) => { if (ch && state.sym === s0 && state.tf === t0) run(false, true); else renderSource(); });
+      afterLive(lf, s0, t0, drawn);
     });
     setTimeout(renderRegimeScreen, 60);
     // A tela Regime usa as séries diárias: completa com os candles novos (Binance ou base da Stratum) e redesenha se algo mudou.
