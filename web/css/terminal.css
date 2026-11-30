@@ -1,0 +1,88 @@
+/* Terminal Argos, casca (item 59): paleta de comandos, botão "Comandos" na barra e linha de status.
+   Carregado com a plataforma (js/carregador.js). Só variáveis de tema, nenhuma cor fixa. */
+
+.term-fundo {
+  position: fixed; inset: 0; z-index: 1100;
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: 12vh 16px 16px;
+  background: var(--scrim);
+}
+.term-fundo[hidden] { display: none; }
+html.term-aberto { overflow: hidden; }
+
+.term-paleta {
+  width: 100%; max-width: 560px;
+  display: flex; flex-direction: column;
+  max-height: min(70vh, 520px);
+  background: var(--bg-elevated);
+  border: 1px solid var(--navy-line);
+  border-radius: 10px;
+  box-shadow: var(--elev-2);
+  font-family: var(--sans);
+  overflow: hidden;
+}
+.term-campo {
+  width: 100%; box-sizing: border-box;
+  padding: 14px 16px;
+  border: 0; border-bottom: 1px solid var(--navy-line-soft);
+  background: transparent; color: var(--ink);
+  font: inherit; font-size: 1rem;
+  outline: none;
+}
+.term-campo::placeholder { color: var(--ink-mute); }
+
+.term-lista { list-style: none; margin: 0; padding: 6px; overflow-y: auto; flex: 1 1 auto; }
+.term-grupo {
+  padding: 10px 10px 4px;
+  font-size: 0.75rem; font-weight: 600; color: var(--ink-mute);
+}
+.term-op {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 10px; border-radius: 6px;
+  font-size: 0.875rem; color: var(--ink);
+  cursor: pointer;
+}
+.term-op[aria-selected="true"] { background: var(--gold-dim); box-shadow: inset 2px 0 0 var(--gold); }
+.term-dica { font-size: 0.75rem; color: var(--ink-mute); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.term-vazio { padding: 16px 10px; font-size: 0.875rem; color: var(--ink-dim); }
+.term-rodape {
+  padding: 8px 16px; border-top: 1px solid var(--navy-line-soft);
+  font-size: 0.75rem; color: var(--ink-mute);
+}
+
+/* Botão na barra da plataforma */
+.term-botao {
+  margin-left: auto;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 5px 8px 5px 10px;
+  border: 1px solid var(--navy-line); border-radius: 6px;
+  background: transparent; color: var(--ink-dim);
+  font: inherit; font-size: 0.8125rem; cursor: pointer;
+}
+.term-botao:hover { color: var(--ink); border-color: var(--ink-ghost); }
+.term-botao:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.term-botao kbd, .term-status kbd {
+  font-family: var(--sans); font-size: 0.75rem;
+  padding: 1px 5px; border: 1px solid var(--navy-line); border-radius: 4px;
+  color: var(--ink-mute); background: var(--bg);
+}
+
+/* Linha de status, acima do aviso legal */
+.term-status {
+  display: flex; flex-wrap: wrap; gap: 6px 18px;
+  max-width: 1040px; margin: 0 auto; padding: 10px 24px;
+  border-top: 1px solid var(--navy-line-soft);
+  font-family: var(--sans); font-size: 0.75rem; color: var(--ink-mute);
+}
+.term-status-dica { margin-left: auto; }
+.term-fonte[hidden] { display: none; }
+
+@media (max-width: 720px) {
+  .term-fundo { padding-top: 8px; }
+  .term-paleta { max-height: calc(100vh - 16px); }
+  .term-botao kbd, .term-status-dica { display: none; }
+  .term-status { padding: 10px 16px; }
+}
+@media (min-width: 1100px) {
+  .term-status { max-width: none; }
+}

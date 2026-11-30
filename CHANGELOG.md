@@ -8,6 +8,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 Nenhuma mudança na lógica estatística nas entradas desta seção. O motor está na versão 1.3.0 (seção abaixo), aditiva.
 
+### Adicionado (Terminal Argos, casca, item 59, 30/11/2026)
+- `web/js/terminal.js` e `web/css/terminal.css`, carregados com a plataforma pelo `js/carregador.js` (ADR 0011; a landing não baixa nada novo): paleta de comandos (Ctrl+K, ⌘K ou `/`) com as telas, os 9 pares ativo × tempo gráfico, Executar análise, tema, Verificar e Log de Correções; busca por palavras em qualquer ordem e sem acento; atalhos Alt+1 a Alt+5 pelas abas (por `e.code`, teclado ABNT); botão "Comandos" na barra (celular) e linha de status com a versão do motor carregado e a fonte dos dados do Ao vivo. Não calcula nada: só aciona controles que já existem. Ativo e tempo gráfico trocam numa chamada só (`ArgosLive.check.switchTo`): dois cliques seguidos corriam e deixavam o ativo antigo (achado no navegador). Testes em `tests/web-terminal.test.js` (903 no total). Painéis lado a lado ficam para a próxima rodada.
+
 ### Corrigido (Termômetro, 19/11/2026, noite)
 - `lib/jobs/termometro.js`: `serie_atrasada` e `registro_tardio` passam a recusar só o **registro**; o desfecho de previsões antigas continua sendo gravado (só candles fechados do banco, janela inteira, sem buraco). Antes a recusa bloqueava os dois, e uma previsão BTCUSDT 4h de 15/10 ficou sem desfecho (o agendador quase sempre chega depois do limite de 30 min). `serie_fora_do_banco` e `candle_ainda_aberto` continuam bloqueando tudo. O cron segue respondendo 207 com recusa, como antes. Revisado pelo Opus (lógica OK; teste reforçado com corte que tem gatilho no último candle). `docs/termometro.md` atualizado.
 
