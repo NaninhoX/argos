@@ -361,36 +361,30 @@ alertcondition(ta.crossover(r, 30))</pre>
     </div>
   </header>
 
-    <div id="dash-live" class="dash-screen visible lv" role="tabpanel" aria-labelledby="tab-live">
+    <div id="dash-live" class="dash-screen visible lv tm" role="tabpanel" aria-labelledby="tab-live">
     <div class="wrap-wide">
-      <div class="live-head">
-        <div>
-          <div class="eyebrow-mono"><span>Argos AI × TradingView</span></div>
-          <h1>Análise ao vivo</h1>
-          <p class="sub">O motor lê o gráfico, testa cada setup do banco de estratégias contra o histórico real e o Argos AI redige o Relatório Estratégico. Evidência, nunca instrução: a decisão é sempre de quem opera.</p>
+      <h1 class="tm-oculto">Análise ao vivo</h1>
+      <div class="tm-barra">
+        <div class="live-head">
+          <div>
+            <div class="sym"><span class="pair" id="lvPair">BTC/USDT · 4h</span><span class="px" id="lvPx">—</span><span class="chg" id="lvChg"></span></div>
+          </div>
+          <div class="src-badge" id="lvSrc" role="status" aria-live="polite"><span class="dot"></span><span id="lvSrcText">Carregando dados reais…</span></div>
         </div>
-        <div class="src-badge" id="lvSrc" role="status" aria-live="polite"><span class="dot"></span><span id="lvSrcText">Carregando dados reais…</span></div>
-      </div>
-
-      <div class="controls" role="group" aria-label="Controles da análise">
-        <div class="ctl-group"><span class="ctl-label">Ativo</span>
-          <div class="seg" id="lvAsset">
+        <div class="controls" role="group" aria-label="Controles da análise">
+          <div hidden>
+            <div class="seg" id="lvAsset">
             <button type="button" data-v="BTCUSDT" aria-pressed="true">BTC</button>
             <button type="button" data-v="ETHUSDT" aria-pressed="false">ETH</button>
             <button type="button" data-v="SOLUSDT" aria-pressed="false">SOL</button>
           </div>
-        </div>
-        <div class="ctl-group"><span class="ctl-label">Tempo gráfico</span>
-          <div class="seg" id="lvTf">
+            <div class="seg" id="lvTf">
             <button type="button" data-v="1h" aria-pressed="false">1h</button>
             <button type="button" data-v="4h" aria-pressed="true">4h</button>
             <button type="button" data-v="1d" aria-pressed="false">1D</button>
           </div>
-        </div>
-        <label class="chk" for="lvMa"><input type="checkbox" id="lvMa" checked> Médias</label>
-        <label class="chk" for="lvBb"><input type="checkbox" id="lvBb" checked> Bollinger</label>
-        <label class="chk" for="lvVol"><input type="checkbox" id="lvVol" checked> Volume</label>
-        <details class="exit-cfg" id="lvExit">
+          </div>
+          <details class="exit-cfg" id="lvExit">
           <summary id="lvExitSum">Regra de saída: alvo 2×ATR · stop 1×ATR · 12 candles</summary>
           <div class="exit-pop">
             <div class="row"><label for="lvMode">Unidade</label><select id="lvMode"><option value="atr">× ATR(14)</option><option value="pct">% do preço</option></select></div>
@@ -400,14 +394,24 @@ alertcondition(ta.crossover(r, 30))</pre>
             <p>Vitória = alvo atingido antes do stop dentro do horizonte. Alvo e stop no mesmo candle contam como perda. A mesma regra vale para as entradas aleatórias da taxa-base.</p>
           </div>
         </details>
-        <span class="spacer"></span>
-        <button type="button" class="btn btn-primary" id="lvRun">Executar análise</button>
+          <button type="button" class="btn btn-primary" id="lvRun">Executar análise</button>
+        </div>
       </div>
 
-      <div class="live-grid">
+      <div class="tm-grade">
+        <nav class="tm-series" aria-label="Séries">
+          <h2 class="tm-h">Séries</h2>
+          <div id="tmSeries"></div>
+        </nav>
+
         <section class="card chart-card" aria-label="Gráfico">
           <div class="chart-top">
-            <div class="sym"><span class="pair" id="lvPair">BTC/USDT · 4h</span><span class="px" id="lvPx">—</span><span class="chg" id="lvChg"></span></div>
+            <div class="tm-camadas" role="group" aria-label="Camadas do gráfico">
+              <h2 class="tm-h">Gráfico</h2>
+              <label class="chk" for="lvMa"><input type="checkbox" id="lvMa" checked> Médias</label>
+              <label class="chk" for="lvBb"><input type="checkbox" id="lvBb" checked> Bollinger</label>
+              <label class="chk" for="lvVol"><input type="checkbox" id="lvVol" checked> Volume</label>
+            </div>
             <div class="zoom" aria-label="Zoom do gráfico">
               <button type="button" id="lvZin" aria-label="Aproximar">+</button>
               <button type="button" id="lvZout" aria-label="Afastar">−</button>
@@ -428,15 +432,38 @@ alertcondition(ta.crossover(r, 30))</pre>
             <div class="regime-box" id="lvRegime"><div class="sk sk-regime" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
             <div class="kv-grid" id="lvKv"><div class="sk sk-kv" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
           </div>
-          <div class="card" id="lvPipeCard">
-            <div class="panel-h"><span class="t">Argos AI · orquestração</span><span class="m" id="lvPipeTime"></span></div>
+          <section class="card tm-resumo" id="tmResumo" aria-labelledby="tmResumoH">
+            <div class="panel-h"><span class="t" id="tmResumoH">Setup selecionado</span></div>
+            <div class="tm-corpo">
+              <p class="tm-nome" id="tmNome"></p>
+              <p class="tm-sub">Taxa por regime (recorte descritivo)</p>
+              <ul class="tm-regimes" id="tmRegimes"></ul>
+              <table class="tm-per" id="tmPerTab"><thead><tr><th scope="col">Fora da amostra</th><th scope="col">Taxa</th><th scope="col">Referência</th></tr></thead><tbody id="tmPer"></tbody></table>
+              <p class="tm-sub" id="tmPerNota"></p>
+              <div class="tm-acoes">
+                <button type="button" class="btn btn-sm" data-tm="detalhe">Detalhe completo</button>
+                <button type="button" class="btn btn-sm" data-tm="pine">Levar para o TradingView</button>
+              </div>
+              <button type="button" class="btn btn-sm tm-registrar" data-tm="registrar">Registrar este veredito</button>
+            </div>
+          </section>
+          <details class="card tm-pipe" id="lvPipeCard">
+            <summary class="panel-h"><span class="t">Argos AI · orquestração</span><span class="m" id="lvPipeTime"></span></summary>
             <p class="pipe-note">Etapas determinísticas do motor, sem LLM: os mesmos candles dão os mesmos números. O Argos AI escreve depois, sobre eles.</p>
             <ol class="pipe" id="lvPipe"><li class="sk sk-pipe" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></li></ol>
-          </div>
+          </details>
         </aside>
-      </div>
 
-      <section class="block" aria-labelledby="lvBankH">
+        <div class="tm-abas">
+          <div class="tm-lista" role="tablist" aria-label="Resultados da análise">
+            <button type="button" role="tab" id="tma-setups" data-aba="setups" aria-controls="tmp-setups" aria-selected="true" tabindex="0">Setups contra o acaso</button>
+            <button type="button" role="tab" id="tma-detalhe" data-aba="detalhe" aria-controls="tmp-detalhe" aria-selected="false" tabindex="-1">Detalhe do setup</button>
+            <button type="button" role="tab" id="tma-calor" data-aba="calor" aria-controls="tmp-calor" aria-selected="false" tabindex="-1">Mapa de calor</button>
+            <button type="button" role="tab" id="tma-relatorio" data-aba="relatorio" aria-controls="tmp-relatorio" aria-selected="false" tabindex="-1">Relatório Estratégico</button>
+            <button type="button" role="tab" id="tma-registros" data-aba="registros" aria-controls="tmp-registros" aria-selected="false" tabindex="-1">Meus registros</button>
+          </div>
+          <div class="tm-painel" role="tabpanel" id="tmp-setups" aria-labelledby="tma-setups">
+          <section class="block" aria-labelledby="lvBankH">
         <div class="block-h">
           <div>
             <h2 id="lvBankH">Banco de estratégias</h2>
@@ -457,10 +484,17 @@ alertcondition(ta.crossover(r, 30))</pre>
             <span class="it">p = permutação bicaudal, 3.000 sorteios · entre parênteses, ajustado para os 8 setups (Benjamini-Hochberg)</span>
           </div>
         </div>
-        <div class="card detail" id="lvDetail"><div class="sk sk-detail" aria-hidden="true"><i class="h"></i><i class="p"></i><div class="g"><i></i><i></i><i></i><i></i></div><div class="c"><i></i><i></i></div></div></div>
+        
       </section>
-
-      <section class="block" aria-labelledby="lvRepH">
+          </div>
+          <div class="tm-painel" role="tabpanel" id="tmp-detalhe" aria-labelledby="tma-detalhe" hidden>
+          <div class="card detail" id="lvDetail"><div class="sk sk-detail" aria-hidden="true"><i class="h"></i><i class="p"></i><div class="g"><i></i><i></i><i></i><i></i></div><div class="c"><i></i><i></i></div></div></div>
+          </div>
+          <div class="tm-painel" role="tabpanel" id="tmp-calor" aria-labelledby="tma-calor" hidden>
+          
+          </div>
+          <div class="tm-painel" role="tabpanel" id="tmp-relatorio" aria-labelledby="tma-relatorio" hidden>
+          <section class="block" aria-labelledby="lvRepH">
         <div class="block-h">
           <div>
             <h2 id="lvRepH">Relatório Estratégico</h2>
@@ -485,7 +519,13 @@ alertcondition(ta.crossover(r, 30))</pre>
         <article class="report" id="lvReport" aria-live="polite"><div class="sk sk-report" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></article>
         <div id="lvScan"></div>
       </section>
-      <div style="height:28px"></div>
+          </div>
+          <div class="tm-painel" role="tabpanel" id="tmp-registros" aria-labelledby="tma-registros" hidden>
+          
+          </div>
+          <p class="tm-lema">Evidência, nunca instrução: a decisão é sempre de quem opera.</p>
+        </div>
+      </div>
     </div>
   </div>
 

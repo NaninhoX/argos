@@ -9,14 +9,14 @@
   var doc = root.document;
   // folhas de estilo da plataforma, na ordem exata da cascata
   var ESTILOS = [
-    'css/platform.css', 'css/extras.css', 'css/heatmap.css', 'css/platform-motion.css', 'css/terminal.css'
+    'css/platform.css', 'css/extras.css', 'css/heatmap.css', 'css/platform-motion.css', 'css/terminal.css', 'css/ao-vivo-terminal.css'
   ];
   // na ordem em que precisam rodar (cada um depende de globais dos anteriores)
   var NUCLEO_ANTES = [
     'js/vendor/lightweight-charts.js', 'data/study.js', 'js/engine.js', 'js/regime-view.js', 'js/pine-reader.js',
     'js/analysis-summary.js', 'js/url-state.js' // js/config.js já vem com a landing (o formulário de contato usa)
   ];
-  var NUCLEO_DEPOIS = ['js/platform-motion.js', 'js/live.js', 'js/heatmap.js', 'js/platform.js', 'js/terminal.js'];
+  var NUCLEO_DEPOIS = ['js/platform-motion.js', 'js/live.js', 'js/heatmap.js', 'js/platform.js', 'js/ao-vivo-terminal.js', 'js/terminal.js'];
   var SERIES = {
     BTCUSDT_1h: 'data/snapshot/BTCUSDT_1h.js', BTCUSDT_4h: 'data/snapshot/BTCUSDT_4h.js', BTCUSDT_1d: 'data/snapshot/BTCUSDT_1d.js',
     ETHUSDT_1h: 'data/snapshot/ETHUSDT_1h.js', ETHUSDT_4h: 'data/snapshot/ETHUSDT_4h.js', ETHUSDT_1d: 'data/snapshot/ETHUSDT_1d.js',

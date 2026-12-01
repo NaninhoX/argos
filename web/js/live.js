@@ -1451,6 +1451,7 @@
     const def = { mode: 'atr', tgt: 2, stp: 1, hold: 12 };
     if (JSON.stringify(state.cfg) !== JSON.stringify(def)) { state.cfg = def; $('lvMode').value = 'atr'; $('lvTgt').value = 2; $('lvStp').value = 1; $('lvHold').value = 12; readCfg(); }
     await switchTo(sym, tf, setupId);
+    if (window.ArgosPaineis) window.ArgosPaineis.abrir('detalhe'); // o detalhe mora numa aba (ao-vivo-terminal.js)
     const el = document.querySelector('#lvDetail'); if (el) setTimeout(() => el.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' }), 80);
   }
   async function rerun() { // regra de saída ou janela mudou: mesma análise de antes, com o esmaecer enquanto o motor recalcula
