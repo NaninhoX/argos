@@ -352,8 +352,8 @@ alertcondition(ta.crossover(r, 30))</pre>
     <div class="topbar-inner">
       <div class="brand"><img class="brand-mark" src="img/stratum-simbolo.svg" width="22" height="22" alt=""><span class="argos">ARGOS</span><span class="divider">|</span><span class="sentinel">SENTINEL</span></div>
       <nav class="tabs" role="tablist" aria-label="Telas da plataforma">
+        <a role="tab" id="tab-sandbox" aria-controls="dash-sandbox" aria-selected="false" tabindex="-1" data-screen="sandbox">Laboratório</a>
         <a role="tab" id="tab-live" aria-controls="dash-live" aria-selected="true" tabindex="0" data-screen="live" class="active">Ao vivo</a>
-        <a role="tab" id="tab-sandbox" aria-controls="dash-sandbox" aria-selected="false" tabindex="-1" data-screen="sandbox">Sandbox</a>
         <a role="tab" id="tab-query" aria-controls="dash-query" aria-selected="false" tabindex="-1" data-screen="query">Query</a>
         <a role="tab" id="tab-regime" aria-controls="dash-regime" aria-selected="false" tabindex="-1" data-screen="regime">Regime</a>
         <a role="tab" id="tab-calibration" aria-controls="dash-calibration" aria-selected="false" tabindex="-1" data-screen="calibration">Calibração</a>
@@ -557,12 +557,23 @@ alertcondition(ta.crossover(r, 30))</pre>
   <div id="dash-sandbox" class="dash-screen pv" role="tabpanel" aria-labelledby="tab-sandbox">
     <div class="wrap">
       <div class="page-header">
-        <h1>Setup Sandbox</h1>
-        <p>O Argos lê o Pine Script de uma regra de entrada, mostra o que entendeu, recusa o que não consegue ler com exatidão e testa a regra contra entradas aleatórias, com os dados reais da Binance.</p>
-        <div class="step-flow"><span class="s">1. Script</span><span class="arrow">→</span><span class="s">2. Leitura</span><span class="arrow">→</span><span class="s">3. Teste</span><span class="arrow">→</span><span class="s">4. Registro</span></div>
+        <h1>Laboratório</h1>
+        <p>Traga uma regra de entrada e o Argos testa se ela passa do acaso, com os dados reais da Binance. Monte a regra sem código ou cole o Pine Script: o Argos mostra o que entendeu, recusa o que não consegue ler com exatidão e compara o resultado com entradas aleatórias sob a mesma regra de saída.</p>
+        <div class="step-flow"><span class="s">1. Regra</span><span class="arrow">→</span><span class="s">2. Leitura</span><span class="arrow">→</span><span class="s">3. Teste</span><span class="arrow">→</span><span class="s">4. Registro</span></div>
       </div>
 
-      <div class="section-label"><span class="step-n">1</span> Pine Script</div>
+      <div class="section-label"><span class="step-n">1</span> Regra de entrada</div>
+      <div class="card lab-montar" id="labMontar">
+        <p class="lab-titulo">Montar sem código</p>
+        <div class="lab-linha">
+          <label class="lab-campo" for="labTipo">Regra</label>
+          <select id="labTipo"></select>
+          <div class="lab-campos" id="labCampos"></div>
+          <button type="button" class="btn btn-primary" id="labUsar">Montar e ler</button>
+        </div>
+        <p class="lab-nota">O Argos escreve o Pine Script abaixo a partir da sua escolha. O texto que você vê é exatamente o que será testado.</p>
+      </div>
+      <p class="lab-ou">Ou cole o Pine Script da sua regra:</p>
       <div class="card sb-editor">
         <div class="sb-templates" id="sbGallery" role="group" aria-label="Galeria de exemplos">
           <span>Exemplos</span>

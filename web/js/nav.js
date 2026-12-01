@@ -1,7 +1,7 @@
   // Endereço por tela: o hash da URL diz onde a pessoa está (#ao-vivo, #sandbox, #query, #regime, #calibracao; sem hash,
   // o site). Funciona em hospedagem estática, sem regra de reescrita, e o botão Voltar do navegador percorre as telas.
-  var HASH_SCREEN = { 'ao-vivo': 'live', plataforma: 'live', live: 'live', sandbox: 'sandbox', query: 'query', regime: 'regime', calibracao: 'calibration', calibration: 'calibration' };
-  var SCREEN_HASH = { live: '#ao-vivo', sandbox: '#sandbox', query: '#query', regime: '#regime', calibration: '#calibracao' };
+  var HASH_SCREEN = { 'ao-vivo': 'live', plataforma: 'live', live: 'live', sandbox: 'sandbox', laboratorio: 'sandbox', query: 'query', regime: 'regime', calibracao: 'calibration', calibration: 'calibration' };
+  var SCREEN_HASH = { live: '#ao-vivo', sandbox: '#laboratorio', query: '#query', regime: '#regime', calibration: '#calibracao' };
   function setHash(h) {
     try {
       var base = location.pathname + location.search;
@@ -106,6 +106,6 @@
     var a = el.getAttribute('data-acao');
     if (a === 'ao-vivo') openLive();
     else if (a === 'site') showPage('landing');
-    else if (a === 'plataforma') showPage('dashboard');
+    else if (a === 'plataforma') openTab('sandbox');
     else if (a === 'tema' && window.ArgosTema) window.ArgosTema.alternar();
   });

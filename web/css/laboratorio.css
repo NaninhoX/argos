@@ -1,0 +1,26 @@
+/* Laboratório (item 63): montagem de regra sem código, acima da caixa de Pine do Sandbox. Carregado com a plataforma.
+   Só variáveis de tema. */
+
+.pv .lab-montar { padding: 14px 16px; margin-bottom: 10px; }
+.pv .lab-titulo { margin: 0 0 10px; font-family: var(--sans); font-size: 0.875rem; font-weight: 600; color: var(--gold-text); }
+.pv .lab-linha { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
+.pv .lab-campos { display: contents; }
+.pv .lab-linha label.lab-campo { display: flex; flex-direction: column; justify-content: flex-end; font-family: var(--sans); font-size: 0.75rem; color: var(--ink-dim); }
+.pv .lab-linha select, .pv .lab-linha input {
+  min-height: 40px; padding: 6px 10px; font-family: var(--sans); font-size: 0.875rem; color: var(--ink);
+  background: var(--bg); border: 1px solid var(--control-line); border-radius: 5px;
+}
+.pv .lab-linha select { min-width: 240px; max-width: 100%; }
+.pv .lab-linha input { width: 96px; }
+.pv .lab-linha select:focus-visible, .pv .lab-linha input:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+/* rótulo e campo empilhados: cada par fica junto quando a linha quebra */
+.pv .lab-linha label.lab-campo + select, .pv .lab-linha label.lab-campo + input { margin-left: -8px; }
+.pv .lab-nota { margin: 10px 0 0; font-size: 0.75rem; color: var(--ink-faint); }
+.pv .lab-ou { margin: 6px 0 8px; font-size: 0.8125rem; color: var(--ink-dim); }
+
+@media (max-width: 640px) {
+  .pv .lab-linha { flex-direction: column; align-items: stretch; }
+  .pv .lab-linha label.lab-campo + select, .pv .lab-linha label.lab-campo + input { margin-left: 0; }
+  .pv .lab-linha select, .pv .lab-linha input { width: 100%; min-width: 0; }
+  .pv .lab-linha .btn { min-height: 44px; }
+}
