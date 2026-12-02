@@ -845,7 +845,7 @@
     const dbt = debatePoints(A);
     sections.push({ n: 3, title: 'Debate (prós e contras)', blocks: [
       { p: 'Duas leituras concorrentes sobre o mesmo gráfico. O motor registra os argumentos de cada lado com o dado que os sustenta; não escolhe um vencedor.' },
-      { debate: { proT: 'Sustenta a leitura de tendência de alta', conT: 'Pesa contra essa leitura', pro: dbt.pro.length ? dbt.pro : ['Nenhum dos critérios do motor sustenta essa leitura agora.'], con: dbt.con.length ? dbt.con : ['Nenhum dos critérios do motor pesa contra essa leitura agora.'] } }
+      { debate: { proT: 'Critérios do motor a favor de uma leitura de alta', conT: 'Critérios do motor contra essa leitura', pro: dbt.pro.length ? dbt.pro : ['Nenhum dos critérios do motor sustenta essa leitura agora.'], con: dbt.con.length ? dbt.con : ['Nenhum dos critérios do motor pesa contra essa leitura agora.'] } }
     ] });
     // 4
     const worstSet = act.length ? act[0] : null;
@@ -1072,7 +1072,19 @@
     const k = state.ai.key || runKey();
     return '<div class="r-kicker"><span>Stratum Research &amp; Analytics · Relatório Estratégico</span><span>Argos AI · redigido por LLM</span></div><h2 class="r-title">' + esc(k.replace('_', ' · ').replace('USDT', '/USDT').replace('1d', '1D')) + '</h2><div class="r-meta">Redigido pelo Argos AI a partir de consultas ao motor Argos Sentinel · ' + esc(nowBrt()) + '<br>Todos os números vêm das ferramentas do motor; o texto é verificado contra o vocabulário da Política de Compliance.</div>';
   }
-  function aiBody() { const t = state.ai.text || ''; const k = t.search(/^#{1,3}\s/m); return k > 0 ? t.slice(k) : t; }
+  function aiBody() { const t = state.ai.text || ''; const k = t.search(/^#{1,3}\s/m); return nomesLegiveis(k > 0 ? t.slice(k) : t); }
+  // O texto do LLM às vezes traz o identificador interno (LOW_VOL_RANGING, BREAKOUT_20) no lugar do nome. Troca só os
+  // identificadores conhecidos (regimes do motor e setups do banco desta análise) pelo nome que a tela usa; nada mais muda.
+  function nomesLegiveis(t) {
+    if (!t) return t;
+    const nomes = {};
+    Object.keys(E.REGIMES || {}).forEach((k) => { if (k !== 'UNKNOWN') nomes[k] = E.REGIMES[k].label.toLowerCase(); });
+    ((state.A && state.A.setups) || []).forEach((s) => { nomes[s.id] = s.nome; });
+    const ids = Object.keys(nomes).sort((a, b) => b.length - a.length);
+    if (!ids.length) return t;
+    const alvo = new RegExp('`?\\b(' + ids.map((id) => id.replace(/_/g, '\\\\?_')).join('|') + ')\\b`?', 'g');
+    return t.replace(alvo, (m, id) => nomes[id.replace(/\\/g, '')] || m);
+  }
   // Procedência dos números do relatório do Argos AI: tudo vem do servidor (não do modelo), para conferir e reproduzir.
   const PROV_TOOL = { obter_leitura_tecnica: 'Leitura técnica', consultar_banco_de_setups: 'Banco de setups', detalhar_setup: 'Detalhe do setup' };
   function provHTML(p) {
@@ -1144,13 +1156,14 @@
     '- O veredito usa o p ajustado para múltiplas comparações (Benjamini-Hochberg). Cite o p bruto e o ajustado; nunca apresente um p bruto abaixo de 0,05 como prova se o ajustado não sustenta.',
     '- Quando a evidência for fraca ou ausente, diga com clareza. Mostrar o que não funciona é o produto.',
     '- Níveis de preço aparecem apenas como referência técnica do classificador, nunca como alvo ou ponto de entrada.',
+    '- Nunca escreva identificadores internos em maiúsculas com sublinhado (por exemplo, LOW_VOL_RANGING ou BREAKOUT_20): use o nome do setup e o nome do regime em português, como as ferramentas devolvem no campo nome.',
     '- Tom: analista sênior, direto, sem adjetivos de venda. Português do Brasil.'
   ].join('\n');
   const PROMPT_FORMAT = [
     'Formato de saída: Markdown, sem título geral, exatamente estas seções:',
     '## 1. Contexto de Regime',
     '## 2. Teses em Avaliação',
-    '## 3. Debate (prós e contras)  — duas listas curtas: "Sustenta a leitura de tendência de alta" e "Pesa contra essa leitura"',
+    '## 3. Debate (prós e contras)  — duas listas curtas: "Critérios do motor a favor de uma leitura de alta" e "Critérios do motor contra essa leitura"; o motor não escolhe um lado',
     '## 4. Avaliação de Risco',
     '## 5. Cenário Teórico  — condições que mudariam a classificação, deixando claro que não é previsão',
     '## 6. Calibração',

@@ -8,6 +8,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 Nenhuma mudança na lógica estatística nas entradas desta seção. O motor está na versão 1.3.0 (seção abaixo), aditiva.
 
+### Corrigido (relatório do Argos AI, 02/12/2026)
+- Primeiro relatório real (02/12, 20:09 de Brasília) trouxe identificadores internos no texto (LOW_VOL_RANGING, BREAKOUT_20). O prompt passa a proibir isso, e `aiBody()` em `web/js/live.js` troca os identificadores conhecidos (regimes do motor e setups do banco da análise) pelo nome que a tela usa (`nomesLegiveis`), na tela, na cópia e no download.
+- O debate passa a ter os títulos "Critérios do motor a favor de uma leitura de alta" e "Critérios do motor contra essa leitura", no relatório do motor e no da IA, em vez de "Sustenta a leitura de tendência de alta". O texto já dizia que o motor não escolhe um lado.
+- Não mudou: o aviso legal (`DISCLAIMER_PADRAO`) ainda fala em "CONTRATANTE" e "este Contrato"; trocar o texto é decisão de Michel com o advogado.
+- Teste em `tests/live-nomes-legiveis.test.js`.
+
 ### Adicionado (sprint da reinvenção, itens 63 e 64, 01/12/2026)
 - **63, Laboratório como porta de entrada:** o Sandbox passa a se chamar Laboratório, é a primeira aba e é onde o botão Plataforma do site abre (endereço `#laboratorio`; `#sandbox`, `#ao-vivo` e `#plataforma` continuam como antes). Novo bloco "Montar sem código" (`web/js/laboratorio.js`, `web/css/laboratorio.css`): oito regras (RSI para cima e para baixo, MACD, cruzamento de EMA e de SMA, fechamento cruzando a média, Bollinger inferior, rompimento) viram Pine Script visível na caixa e passam pelo mesmo leitor e pelo mesmo teste contra o acaso. Nada novo é calculado. Sem prova notarizada para a regra do usuário: o servidor continua registrando só os 8 setups do banco.
 - **64, Monitor das 9 séries, fechado:** página interna `web/monitor.html` (fora dos buscadores e sem link no site). O código de acesso é conferido pelo servidor em `GET /api/termometro/status`; só depois a página pede `/api/analyze` das 9 séries e mostra regime e setups que dispararam agora, com o veredito do motor, na ordem do motor, e o aviso de que a correção vale dentro de cada série. Os dados são os mesmos da API pública do Ao vivo; o fechado é a tela.
