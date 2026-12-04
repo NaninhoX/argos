@@ -171,7 +171,8 @@ function analisesSinteticas(iters = 20) {
   const matriz = { cells: Object.values(analises).flatMap((a) => a.v11.map((r) => ({ sym: r.sym, tf: r.tf, id: r.id, q: 0.5, verdict: 'SEM_EDGE' }))) };
   return { analises, matriz };
 }
-const EXECUCAO = { versaoDoMotor: engine.VERSION, sha256Motor: 'a'.repeat(64), sha256Script: 'b'.repeat(64), executadoEmUTC: '2026-11-19T00:00:00.000Z', node: process.version, tempoSegundos: 1 };
+// O estudo v1.2 foi executado em 19/11/2026 com o motor 1.3.0 e fica preso a ela (pré-registro); o motor atual pode ser posterior.
+const EXECUCAO = { versaoDoMotor: VERSAO_MOTOR, sha256Motor: 'a'.repeat(64), sha256Script: 'b'.repeat(64), executadoEmUTC: '2026-11-19T00:00:00.000Z', node: process.version, tempoSegundos: 1 };
 const soma = (o) => Object.values(o).reduce((a, b) => a + b, 0);
 
 test('montaDocumento (miolo de estudo): 9 séries sintéticas, 63 novas + 72 recalculadas, famílias e contagens', () => {
@@ -246,9 +247,10 @@ test('montaDocumento: exige o motor 1.3.0 e as 9 análises', () => {
   const sem = { ...analises }; delete sem.BTCUSDT_1h;
   assert.throws(() => montaDocumento({ ficha, matriz, analises: sem, execucao: EXECUCAO }), /análise ausente/);
   assert.throws(() => confereMotor('argos-engine 1.2.0'), /argos-engine 1\.3\.0/);
-  assert.doesNotThrow(() => confereMotor());
+  assert.doesNotThrow(() => confereMotor('argos-engine 1.3.0'));
   assert.equal(VERSAO_MOTOR, 'argos-engine 1.3.0');
-  assert.equal(VERSAO_MOTOR, engine.VERSION);
+  // Motor posterior (1.4.0, Veredito Líquido aditivo): o script recusa rodar de novo; o estudo não se reexecuta.
+  if (engine.VERSION !== VERSAO_MOTOR) assert.throws(() => confereMotor(), /versão do motor inesperada/);
 });
 
 test('confereFicha: ids dos setups contra SETUPS_V12, regra de saída e séries (divergência aborta)', () => {

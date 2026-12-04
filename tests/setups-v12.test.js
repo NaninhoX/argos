@@ -32,7 +32,7 @@ test('SETUPS_V12: ids, nomes e grupos são os da ficha, na ordem da ficha', () =
 });
 
 test('superfície 1.3.0: VERSION e os 4 nomes novos nos exports e no objeto default', () => {
-  assert.equal(engine.VERSION, 'argos-engine 1.3.0');
+  assert.equal(engine.VERSION, 'argos-engine 1.4.0');
   assert.equal(engine.default.VERSION, engine.VERSION);
   for (const nome of ['computeIndicatorsV12', 'SETUPS_V12', 'detectSetupsV12', 'analyzeSetupsV12']) {
     assert.notEqual(engine[nome], undefined, `export ${nome}`);

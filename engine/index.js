@@ -8,7 +8,7 @@
    saída; sai o objeto de análise. Portado sem alteração de lógica do HTML
    da demo v1.1 (legacy/), por tools/port-engine.mjs.
    Adições aditivas (1.2.0: confluência e iters; 1.3.0: os 7 setups do estudo
-   v1.2, em funções próprias) estão marcadas "ADIÇÃO" e descritas no CHANGELOG.
+   v1.2, em funções próprias; 1.4.0: Veredito Líquido v0, em withNet) estão marcadas "ADIÇÃO" e descritas no CHANGELOG.
    ===================================================================== */
 
 
@@ -828,17 +828,58 @@ function analyzeSetupsV12(d, cfg, opts = {}) {
   return { meta, cfg, setups, base, warm, iters };
 }
 
-export const VERSION = 'argos-engine 1.3.0';
+// ------------------------------------------ Veredito Líquido v0 (ADIÇÃO 1.4.0)
+// Custo de ida e volta, em fração do preço, só taxa taker de tabela pública. Spread, deslizamento e impostos NÃO entram.
+// Fica fora de evaluateSetup de propósito: analyze() e analyzeSpec() seguem byte a byte iguais ao legado (paridade 72/72).
+const COST_LEVELS = Object.freeze({
+  otimista: Object.freeze({ custo: 0.0015, fonte: 'Binance com desconto em BNB, taxa taker 0,075% por lado', url: 'https://www.binance.com/en/fee/schedule', lidaEm: '2026-12-04', inclui: Object.freeze(['taxa taker, ida e volta']), naoInclui: Object.freeze(['spread', 'deslizamento', 'impostos']) }),
+  base: Object.freeze({ custo: 0.0020, fonte: 'Binance padrão, taxa taker 0,10% por lado', url: 'https://www.binance.com/en/fee/schedule', lidaEm: '2026-12-04', inclui: Object.freeze(['taxa taker, ida e volta']), naoInclui: Object.freeze(['spread', 'deslizamento', 'impostos']) }),
+  pessimista: Object.freeze({ custo: 0.0100, fonte: 'Foxbit nível Iniciante, taxa taker 0,50% por lado', url: 'https://foxbit.com.br/taxas/', lidaEm: '2026-12-04', inclui: Object.freeze(['taxa taker, ida e volta']), naoInclui: Object.freeze(['spread', 'deslizamento', 'impostos']) })
+});
+
+// Distância do stop como fração do preço de entrada no candle i: a mesma de outcomesAll (rMult = ret / (1 - sp/e)).
+function stopFrac(d, ind, cfg, i) {
+  const e = d.c[i];
+  const sp = cfg.mode === 'atr' ? e - cfg.stp * ind.atr[i] : e * (1 - cfg.stp / 100);
+  return 1 - sp / e;
+}
+
+/** Expectância em R e retorno médio líquidos de um setup: rMult_liq = rMult - c / (1 - sp/e). null quando N = 0. */
+function netOf(st, d, ind, outs, cfg, niveisDeCusto = COST_LEVELS) {
+  const idx = st.triggers.filter((i) => outs[i]);
+  const dist = idx.map((i) => stopFrac(d, ind, cfg, i));
+  const ok = idx.filter((_, k) => dist[k] > 0 && isFinite(dist[k]));
+  if (!ok.length) return null;
+  const R = ok.map((i) => outs[i].rMult), ret = ok.map((i) => outs[i].ret), inv = ok.map((i) => 1 / stopFrac(d, ind, cfg, i));
+  const expRBruta = mean(R), invMed = mean(inv);
+  const niveis = {};
+  for (const k of Object.keys(niveisDeCusto)) {
+    const c = niveisDeCusto[k].custo;
+    niveis[k] = { custo: c, expR: mean(R.map((r, j) => r - c * inv[j])), meanRet: mean(ret.map((r) => r - c)) };
+  }
+  // expR(c) = expRBruta - c * mean(1/distância do stop): zera em c = expRBruta / mean(1/distância). Negativo se a bruta já é negativa.
+  return { convencao: 'custo em fração do preço, ida e volta; expectância em R', niveis, expRBruta, custoEquilibrio: expRBruta / invMed };
+}
+
+/** Devolve a análise (de analyze ou analyzeSpec) com `net` em cada setup; não altera nenhum campo existente nem o objeto recebido. */
+function withNet(A) {
+  const add = (s) => ({ ...s, net: netOf(s, A.d, A.ind, A.outs, A.cfg) });
+  return A.setups ? { ...A, setups: A.setups.map(add) } : { ...A, setup: add(A.setup) };
+}
+
+export const VERSION = 'argos-engine 1.4.0';
 
 export {
   decodeSnapshot, fromBinance, mergeSeries, sliceSeries, computeIndicators, regimeSeries, regimeStats, detectSetups, outcomesAll, analyze, analyzeSpec, triggersFromSpec, SPEC_TYPES, applyFamily, bhAdjust, verdictOf, prequential, calibSummary, calibStatus, wilson, bayesWR, effectiveN, cvar5, fSurvival, ibeta, REGIMES, SETUPS, median, mean,
   confluenceTriggers, confluenceContext, analyzeConfluence,
-  computeIndicatorsV12, SETUPS_V12, detectSetupsV12, analyzeSetupsV12
+  computeIndicatorsV12, SETUPS_V12, detectSetupsV12, analyzeSetupsV12,
+  COST_LEVELS, netOf, withNet
 };
 
 /** Mesmo objeto que a demo expunha em window.ArgosEngine. */
 const ArgosEngine = {
   decodeSnapshot, fromBinance, mergeSeries, sliceSeries, computeIndicators, regimeSeries, regimeStats, detectSetups, outcomesAll, analyze, analyzeSpec, triggersFromSpec, SPEC_TYPES, applyFamily, bhAdjust, verdictOf, prequential, calibSummary, calibStatus, wilson, bayesWR, effectiveN, cvar5, fSurvival, ibeta, REGIMES, SETUPS, median, mean, VERSION, confluenceTriggers, confluenceContext, analyzeConfluence,
-  computeIndicatorsV12, SETUPS_V12, detectSetupsV12, analyzeSetupsV12
+  computeIndicatorsV12, SETUPS_V12, detectSetupsV12, analyzeSetupsV12,
+  COST_LEVELS, netOf, withNet
 };
 export default ArgosEngine;

@@ -6,7 +6,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
-Nenhuma mudança na lógica estatística nas entradas desta seção. O motor está na versão 1.3.0 (seção abaixo), aditiva.
+Nenhuma mudança na lógica estatística nas entradas desta seção. O motor está na versão 1.4.0 (seção abaixo), aditiva.
 
 ### Corrigido (relatório do Argos AI, 02/12/2026)
 - Primeiro relatório real (02/12, 20:09 de Brasília) trouxe identificadores internos no texto (LOW_VOL_RANGING, BREAKOUT_20). O prompt passa a proibir isso, e `aiBody()` em `web/js/live.js` troca os identificadores conhecidos (regimes do motor e setups do banco da análise) pelo nome que a tela usa (`nomesLegiveis`), na tela, na cópia e no download.
@@ -118,6 +118,29 @@ Nenhuma mudança na lógica estatística nas entradas desta seção. O motor est
 
 - O Argos AI ainda não gerou relatório real em produção (a conta do provedor está sem crédito); o ciclo completo foi testado com provedor simulado.
 - A guarda numérica não confere o papel do número na frase.
+
+## [1.4.0] - 2026-12-04
+
+MINOR aditiva do motor: Veredito Líquido v0 (item 67). Mostra a expectância em R e o retorno médio de cada setup depois do custo de negociação, em três níveis declarados, e o custo que zera a expectância. Nenhum resultado bruto muda: `analyze()` e `analyzeSpec()` seguem iguais ao 1.3.0 e ao legado (paridade 72 de 72), e o veredito (taxa de acerto, q, N efetivo, walk-forward) continua sem custo, porque custo não altera a taxa de acerto da regra de saída; o efeito aparece na expectância em R.
+
+### Adicionado
+
+- `COST_LEVELS` (tabela congelada, em `engine/index.js` porque o motor também vai ao navegador; `lib/custos.js` reexporta para o servidor). Custo de ida e volta em fração do preço, só taxa taker, lido em 2026-12-04: otimista 0,0015 (Binance com desconto em BNB, 0,075% por lado, https://www.binance.com/en/fee/schedule), base 0,0020 (Binance padrão, 0,10% por lado, mesma URL), pessimista 0,0100 (Foxbit, nível Iniciante, taker 0,50% por lado, https://foxbit.com.br/taxas/). Cada nível leva `fonte`, `url`, `lidaEm`, `inclui` e `naoInclui`.
+- `netOf(setup, d, ind, outs, cfg)`: devolve `{ convencao, niveis: { otimista, base, pessimista }, expRBruta, custoEquilibrio }`; cada nível tem `custo`, `expR` (média do R líquido) e `meanRet` (média de `ret - custo`, em fração do preço). `null` quando N = 0. Fórmula: R líquido = rMult - c / (1 - sp/e), isto é, o custo dividido pela distância do stop como fração do preço de entrada (a mesma de `outcomesAll`). Custo de equilíbrio = expRBruta / média de 1/(distância do stop), fórmula fechada; é negativo se a expectância bruta já for negativa.
+- `withNet(A)`: devolve a análise de `analyze()` ou `analyzeSpec()` com `net` em cada setup, sem alterar o objeto recebido nem campo algum. `net` fica fora de `evaluateSetup` de propósito: dentro dele o hash de `analyze()` deixaria de bater com o legado.
+- Migração `005_engine_1_4_0.sql`: registra `argos-engine 1.4.0` em `engine_versions` (só insert, idempotente).
+- `tests/veredito-liquido.test.js`: custo 0 igual ao bruto, campos existentes intactos nas 9 séries, expectância em queda do otimista ao pessimista, custo de equilíbrio zera a expectância, regra percentual.
+
+### Alterado
+
+- `VERSION` passa de `argos-engine 1.3.0` para `argos-engine 1.4.0`. O `resultHash` de toda análise muda de novo (o resumo inclui `engine: VERSION` e agora `net` em cada setup); os números que já existiam são idênticos. Previsões novas e o Termômetro passam a gravar 1.4.0; as linhas 1.1.0 a 1.3.0 continuam em `engine_versions`.
+- Testes que fixavam a versão ou a lista de exports: `db-migrate` (quatro versões), `legacy-parity` (superfície: sobram os 3 nomes da 1.2.0, os 4 da 1.3.0 e `COST_LEVELS`, `netOf`, `withNet`), `setups-v12` e `motor-confluencia-paridade`. Mudança deliberada de versão, não ajuste de regressão.
+
+### Notas
+
+- O que NÃO entra no custo: spread, deslizamento e impostos. Os níveis são premissa declarada de taxa, não promessa nem estimativa de resultado líquido; corretoras e níveis de volume mudam, por isso a data de leitura de cada fonte.
+- Convenção: o custo fixo de 0,1% de `meanNet` (fração do preço) segue como era, fora do veredito. A expectância em R e o retorno em fração do preço podem ter sinais diferentes para o mesmo setup.
+- `withNet` é aplicado antes do resumo em todos os caminhos que gravam ou comparam `resultHash`: `/api/analyze`, o Termômetro, a regra do Laboratório (`lib/regra-laboratorio.js`) e o selo do navegador (`web/js/platform.js`). Assim o mesmo candle e o mesmo motor dão o mesmo hash no servidor e no navegador (teste em `tests/web-build.test.js`).
 
 ## [1.3.0] - 2026-11-18
 
