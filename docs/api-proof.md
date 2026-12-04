@@ -40,13 +40,13 @@ Linha em `previsoes`:
 | coluna | valor |
 |---|---|
 | `setup_id`, `symbol`, `timeframe` | de `input` e `setup.id` |
-| `params` | `{ cfg, windowDays }` |
+| `params` | `{ cfg, windowDays }` (mais `spec` na regra do Laboratório) |
 | `prob` | `setup.winRate` se for número em [0, 1] e `setup.n > 0`; senão `null` |
 | `base_rate`, `n`, `n_eff`, `verdict` | `setup.base`, `setup.n`, `setup.nEff`, `setup.verdict.key` |
 | `bar_time` | `setup.lastTriggerTime` se `setup.activeNow`; senão `null` (só previsão com gatilho ativo recebe desfecho) |
 | `data_cut` | `data.to` |
 | `emitted_at` | `emittedAt` |
-| `origin`, `origin_ref` | `'demo'` no endpoint público; `null` |
+| `origin`, `origin_ref` | `'demo'` no endpoint público (`'laboratorio'` para `tipo: "regra"`, seção 2.1); `null` |
 | `engine_version` | `engine` |
 | `payload` | o registro |
 | `hash` | `hash` |
@@ -72,6 +72,30 @@ Respostas:
 ```
 
 - `400 requisicao_invalida`, `401 nao_autorizado`, `405 metodo_nao_permitido`, `503 banco_ausente` (sem `DATABASE_URL`), `503 dados_indisponiveis`, `503 not_configured` (produção sem código de acesso ou banco indisponível na checagem de acesso) e `500 erro_interno`. Erros no formato `{ "error": { "code", "message" } }`.
+
+### 2.1 Regra do usuário (Laboratório): `tipo: "regra"`
+
+Mesmo endpoint, mesma autorização e mesma regra de duplicata. Corpo sem `tipo` segue o caminho da seção 2, sem mudança.
+
+```json
+{ "tipo": "regra", "symbol": "BTCUSDT", "tf": "4h", "cfg": { "mode": "atr", "tgt": 2, "stp": 1, "hold": 12 }, "windowDays": 365,
+  "spec": { "type": "rsi_below", "len": 14, "level": 30 } }
+```
+
+- `cfg`, `windowDays` e `live` valem como em `/api/analyze`. `setupId` não é usado: o setup do registro é sempre `CUSTOM`.
+- `spec` é validado no servidor contra `SPEC_TYPES` do motor. Tipos e campos aceitos (todos numéricos inteiros, salvo onde indicado):
+  `rsi_cross_up` e `rsi_below` (`len` 2 a 500, `level` 0 a 100, aceita decimal); `macd_cross_up` (`fast` < `slow`, `signal`, 1 a 500);
+  `ma_cross_up` (`kind` `sma` ou `ema`, `fast` < `slow`, 1 a 500); `price_cross_ma_up` (`kind`, `len` 2 a 500);
+  `bb_lower` (`len` 2 a 500, `mult` de 0,1 a 10); `breakout` (`len` 2 a 500).
+  Tipo desconhecido, campo faltando, campo estranho, texto no lugar de número ou valor fora do limite: `400 requisicao_invalida`, nada gravado.
+- O servidor carrega a série como na seção 2 e roda `analyzeSpec`. Nada do resultado vem do cliente.
+- Registro: `origin` `'laboratorio'` (migração `006_previsoes_origem_laboratorio.sql`, constraint `previsoes_origin_check`), `setup_id` `'CUSTOM'`.
+  O spec normalizado entra em `input.spec` (portanto no hash) e em `params.spec`: duas regras diferentes nunca colidam, e a mesma regra
+  sobre o mesmo corte de dados é duplicata (200, `inserted: false`). O `resultHash` também cobre o spec.
+- Campo extra no registro: `familia: { "tamanho": 1, "nota": "Esta regra foi testada isolada. Testes anteriores da sessão no navegador não entram nesta correção." }`.
+  O veredito do navegador é reajustado pela família da sessão; o servidor não a conhece e declara a regra como família de tamanho 1.
+  Os números do registro não são os mesmos do navegador quando a sessão testou várias regras.
+- Respostas e erros: os da seção 2. A folha entra na árvore do dia, é ancorada e verificada como qualquer outra previsão (seções 3 e 4).
 
 ## 3. `GET /api/proof`
 
