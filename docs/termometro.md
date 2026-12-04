@@ -25,6 +25,7 @@ Idempotente: um gatilho tem no máximo uma previsão (trava de transação por `
 
 - Só com o cron diário (sem o disparo por candle), só entra o gatilho do último candle de cada série: 1d fica completo, mas 4h cobre 1 de 6 candles e 1h cobre 1 de 24, e a amostra é enviesada para o fechamento das 00h UTC. Para cobrir todos os candles é preciso um disparo por candle (cron por hora no plano pago, ou um agendador externo chamando `/api/cron/termometro`). Até lá, a calibração do Termômetro vale como amostra, não como cobertura.
 - O desfecho só é gravado se a janela de 12 candles não tem buraco de dados.
+- O próximo candle esperado (usado em `serie_atrasada`, `candle_ainda_aberto` e na checagem de buraco) vem de `lib/calendario.js`; para cripto é `t + dt`.
 - A resolução usa os candles que o banco tem; candle corrigido pela fonte depois do registro não reescreve o registro (a tabela é append-only).
 - A publicação do Termômetro (página pública, divulgação semanal) fica travada pelo parecer sobre CNPI. O job só registra.
 
