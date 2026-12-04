@@ -11,6 +11,24 @@ const TONS = ['good', 'bad', 'warn', 'muted', 'neutral'];
 const pct = (x, d = 1) => (Number.isFinite(x) ? (x * 100).toFixed(d).replace('.', ',') + '%' : '—');
 const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: 'UTC', dateStyle: 'short', timeStyle: 'short' }) + ' UTC' : '—');
 
+/** DD/MM HH:mm em UTC (o mesmo fuso do resto da tela). */
+function fmtCurto(iso) {
+  const t = iso ? new Date(iso) : null;
+  if (!t || !Number.isFinite(t.getTime())) return '—';
+  const p = (n) => String(n).padStart(2, '0');
+  return p(t.getUTCDate()) + '/' + p(t.getUTCMonth() + 1) + ' ' + p(t.getUTCHours()) + ':' + p(t.getUTCMinutes()) + ' UTC';
+}
+
+/** Item 37 v0, só descritivo: desde quando vale o regime e, se mudou há poucos candles, de qual veio. Sem previsão nem alerta. */
+function linhaRegime(j) {
+  const r = j.regime && j.regime.current, prev = j.regime && j.regime.previous;
+  if (!r || !r.since || !Number.isFinite(r.bars)) return null;
+  const n = r.bars;
+  const base = 'Regime ' + r.label + ' desde ' + fmtCurto(r.since) + ' (' + n + ' candle' + (n === 1 ? '' : 's') + ')';
+  const recente = n <= 3 && prev && prev.label;
+  return { texto: base, mudou: recente ? 'mudou de ' + prev.label + ' para ' + r.label + ' há ' + n + ' candle' + (n === 1 ? '' : 's') : null };
+}
+
 function el(tag, classe, texto) {
   const n = document.createElement(tag);
   if (classe) n.className = classe;
@@ -38,6 +56,11 @@ function preencher(c, j) {
   const r = j.regime && j.regime.current;
   c.appendChild(el('p', 'regime', r ? r.label : 'Regime indisponível'));
   if (r) c.appendChild(el('p', 'dim small', 'confiança ' + pct(r.confidence, 0) + ' · ADX ' + (Number.isFinite(r.adx) ? r.adx.toFixed(1).replace('.', ',') : '—') + ' · último candle ' + fmtDate(j.data && j.data.to)));
+  const lr = linhaRegime(j);
+  if (lr) {
+    c.appendChild(el('p', 'dim small', lr.texto));
+    if (lr.mudou) c.appendChild(el('p', 'regime-mudou small', lr.mudou));
+  }
   const ativos = (j.setups || []).filter((s) => s.activeNow);
   if (!ativos.length) { c.appendChild(el('p', 'dim small', 'Nenhum setup do banco disparou agora nesta série.')); return; }
   const ul = el('ul', 'ativos');

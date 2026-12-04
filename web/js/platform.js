@@ -277,6 +277,54 @@
   const adjustHTML = (s, fam) => '<p class="pv-note adj-note"><strong>Ajuste por variações testadas.</strong> ' + (fam === 1
     ? 'Esta é a primeira variação da sessão, então o p ajustado é igual ao bruto (' + fmtP(s.pTwo) + '). A cada novo teste, o ajuste passa a contar as variações já feitas.'
     : 'A sessão tem ' + fam + ' variações. O p bruto deste teste é ' + fmtP(s.pTwo) + ' e, ajustado para ' + fam + ' variações (Benjamini-Hochberg), é ' + fmtP(s.q) + '. O veredito usa o p ajustado.') + '</p>';
+  // ------------------------------------ registro com prova (Laboratório → POST /api/previsoes, tipo "regra"; docs/api-proof.md, 2.1)
+  // O navegador manda só a pergunta (o spec lido, o ativo, o tempo gráfico e a regra de saída); o servidor roda a regra isolada e grava.
+  // O estado fica no teste atual (SB.last.regProva): um teste novo recria o painel e parte do zero.
+  const SB_REG_FIXA = 'O veredito registrado é o do servidor, com esta regra testada isolada; testes anteriores desta sessão não entram na correção.';
+  const SB_CAN_REG = /^https?:$/.test(location.protocol);
+  function sbRegRender() {
+    const x = SB.last, box = $('sbRegBox'), btn = $('sbRegProva'); if (!x || !box || !btn) return;
+    const st = x.regProva, busy = !!(st && st.phase === 'busy');
+    btn.disabled = !SB_CAN_REG || busy;
+    btn.textContent = busy ? 'Registrando…' : 'Registrar com prova';
+    box.textContent = '';
+    if (!SB_CAN_REG) { box.hidden = false; box.textContent = 'O registro com data comprovável é feito pelo servidor e está disponível na versão publicada da plataforma.'; return; }
+    if (!st) { box.hidden = true; return; }
+    box.hidden = false;
+    if (st.phase === 'busy') { box.textContent = 'Registrando no servidor…'; return; }
+    if (st.phase === 'auth') { U.askCode(st.msg, box, sbRegister); return; }
+    if (st.phase === 'err') { box.textContent = st.msg; return; }
+    const r = st.res, url = U.proofUrl(r), hash = String(r.hash);
+    const topo = document.createElement('div'); topo.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:8px';
+    const t1 = document.createElement('strong'); t1.style.color = 'var(--ink)'; t1.textContent = 'Regra registrada';
+    const t2 = document.createElement('span'); t2.textContent = 'hash '; const h = document.createElement('span'); h.id = 'sbRegHash'; h.title = hash; h.style.color = 'var(--ink)'; h.textContent = hash.slice(0, 12) + '…' + hash.slice(-8); t2.appendChild(h);
+    topo.appendChild(t1); topo.appendChild(t2);
+    if (url) { const a = document.createElement('a'); a.className = 'btn btn-sm'; a.id = 'sbRegProof'; a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir prova ↗'; topo.appendChild(a); }
+    box.appendChild(topo);
+    const nota = document.createElement('p'); nota.className = 'note';
+    nota.textContent = (r.inserted === false ? 'Esta mesma regra, sobre os mesmos dados, já estava registrada: o registro existente foi devolvido. ' : '') + 'A raiz do dia é ancorada depois de 00:10 UTC. Os números do registro são os do servidor e podem diferir dos desta tela.';
+    box.appendChild(nota);
+  }
+  async function sbRegister() {
+    const x = SB.last; if (!SB_CAN_REG || !x || (x.regProva && x.regProva.phase === 'busy')) return;
+    const hadCode = !!U.getCode(), CFGW = window.ARGOS_CONFIG || {};
+    const body = { tipo: 'regra', symbol: x.sym, tf: x.tf, cfg: Object.assign({}, x.cfg), spec: x.spec };
+    const put = (v) => { x.regProva = v; if (SB.last === x) sbRegRender(); };
+    put({ phase: 'busy' });
+    let r, j = null;
+    try {
+      r = await fetch(CFGW.previsoes || '/api/previsoes', { method: 'POST', headers: { 'content-type': 'application/json', 'x-argos-code': U.getCode() }, body: JSON.stringify(body) });
+      try { j = await r.json(); } catch (e) { j = null; }
+    } catch (e) { put({ phase: 'err', msg: 'Sem rede: não foi possível falar com o servidor. Verifique a conexão e tente de novo.' }); return; }
+    if ((r.status === 200 || r.status === 201) && j && typeof j.hash === 'string' && /^[0-9a-f]{64}$/i.test(j.hash)) { put({ phase: 'ok', res: j }); return; }
+    if (r.status === 401 || r.status === 503) {
+      const code = j && j.error && j.error.code ? String(j.error.code) : '';
+      if (r.status === 503 && code === 'banco_ausente') { put({ phase: 'err', msg: 'Registro indisponível neste ambiente: banco não configurado.' }); return; }
+      put({ phase: 'auth', msg: hadCode ? 'Código de acesso necessário (o código digitado não foi aceito). Digite de novo:' : 'Código de acesso necessário para registrar. Digite o código:' }); return;
+    }
+    if (r.status === 400) { put({ phase: 'err', msg: (j && j.error && typeof j.error.message === 'string' && j.error.message.slice(0, 240)) || 'O servidor recusou esta regra (requisição inválida).' }); return; }
+    put({ phase: 'err', msg: 'Não foi possível registrar agora (erro ' + r.status + '). Tente de novo em instantes.' });
+  }
   function sbRender() {
     const x = SB.last; if (!x) return;
     const { s, t } = x, fam = Reg.tests.length;
@@ -285,7 +333,8 @@
       (x.fallback ? '<div class="warnings"><div class="warning-item"><span class="mark">⚠</span> Candles ao vivo indisponíveis (' + esc(x.fallback) + '). O teste usou o snapshot versionado, até ' + fmtDay(x.d.t[x.d.n - 1]) + '.</div></div>' : '') +
       statCards(s, x.calib, fam + ' ' + pl(fam, 'variação', 'variações') + ' na sessão') + adjustHTML(s, fam) + riskAndRegime(s, x.reg) + wfCard(s, x.d) + warningsFor(s, fam, x.d, x.cfg) +
       '<details class="sens" id="sbSens" open><summary>Sensibilidade à regra de saída</summary><p class="note">A mesma regra sua sob duas regras de saída alternativas (alvo 1×ATR, stop 1×ATR, 12 candles; e alvo 3×ATR, stop 1×ATR, 20 candles). Mostra se o sinal contra o acaso depende da regra de saída escolhida. Não conta como variação da sessão.</p><button type="button" class="btn btn-sm" id="sbSensBtn">Calcular com as duas regras</button><div id="sbSensOut" role="status"></div></details>' +
-      '<div class="action-row">' + (FEATURES.query ? '<button type="button" class="btn" id="sbSave">Salvar para o Query</button>' : '') + '<button type="button" class="btn btn-ghost-blue" id="sbCopyPine">Copiar Pine com a evidência</button><span class="toast" id="sbToast" role="status"></span></div>';
+      '<div class="action-row">' + (FEATURES.query ? '<button type="button" class="btn" id="sbSave">Salvar para o Query</button>' : '') + '<button type="button" class="btn btn-ghost-blue" id="sbCopyPine">Copiar Pine com a evidência</button><button type="button" class="btn" id="sbRegProva" title="O servidor roda esta regra e registra o veredito com data comprovável">Registrar com prova</button><span class="toast" id="sbToast" role="status"></span></div>' +
+      '<div class="ai-note" id="sbRegBox" role="status" hidden></div><p class="pv-note" id="sbRegFixa">' + SB_REG_FIXA + '</p>';
     // Sensibilidade: relatório, não teste. Roda analyzeSpec direto (nada vai ao Reg), então não entra na família de variações.
     $('sbSensBtn').onclick = () => {
       const btn = $('sbSensBtn'), box = $('sbSensOut');
@@ -306,6 +355,8 @@
         $('sbGoQuery').onclick = (e) => { e.preventDefault(); if (window.switchDashTab) window.switchDashTab('query'); };
       };
     }
+    $('sbRegProva').onclick = sbRegister;
+    sbRegRender();
     $('sbCopyPine').onclick = () => {
       const head = '// Argos Sentinel · evidência (' + new Date().toLocaleDateString('pt-BR') + '): ' + PAIR(x.sym) + ' ' + TF_LABEL[x.tf] + ' · ' + U.cfgText(x.cfg) + '\n// N=' + s.n + ' (ef. ' + s.nEff + ') · acerto ' + fmtPct(s.winRate, 1) + ' · base ' + fmtPct(s.base, 1) + ' · p=' + fmtP(s.pTwo) + ' (ajust. ' + fmtP(s.q) + ' para ' + fam + ' variações) → ' + s.verdict.label + '\n// Pesquisa estatística histórica. Não é recomendação.\n';
       U.copyText(head + x.code, $('sbToast'), 'Código copiado com o cabeçalho de evidência.');
@@ -401,7 +452,7 @@
     if (!hit) {
       hit = await later(() => {
         const A = E.analyze(d, Object.assign({}, cfg), { sym, tf, source: ser.source, win: win || null });
-        return { key, A, sum: SUM.summarize(A, { symbol: sym, timeframe: tf, source: ser.source, windowDays: win || null }) };
+        return { key, A, sum: SUM.summarize(E.withNet(A), { symbol: sym, timeframe: tf, source: ser.source, windowDays: win || null }) };
       });
       Q.cache.push(hit); while (Q.cache.length > 4) Q.cache.shift();
     }

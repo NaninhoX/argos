@@ -2,6 +2,7 @@
 // gerado em memória, executa-o como o navegador faria e confere que se comporta como o módulo.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import * as engine from '../engine/index.js';
 import { hashCanonical } from '../lib/canonical.js';
 import { snapshotSeries } from '../lib/data/series.js';
@@ -90,7 +91,7 @@ test('build do navegador: resumo e resultHash do navegador são idênticos aos d
   const win = {};
   new Function('window', browserEngineSource())(win);
   new Function('window', src)(win);
-  assert.deepEqual(Object.keys(win.ArgosSummary).sort(), ['canonicalize', 'hashCanonical', 'seriesHash', 'sha256Hex', 'summarize', 'withProvenance']);
+  assert.deepEqual(Object.keys(win.ArgosSummary).sort(), ['canonicalize', 'hashCanonical', 'previousRegime', 'seriesHash', 'sha256Hex', 'summarize', 'withProvenance']);
   const cases = [
     { sym: 'BTCUSDT', tf: '1d', cfg: { mode: 'atr', tgt: 2, stp: 1, hold: 12 }, windowDays: null },
     { sym: 'ETHUSDT', tf: '4h', cfg: { mode: 'pct', tgt: 3, stp: 1.5, hold: 7 }, windowDays: 365 },
@@ -107,6 +108,24 @@ test('build do navegador: resumo e resultHash do navegador são idênticos aos d
     assert.equal(win.ArgosSummary.seriesHash(d), seriesHash(d));
     assert.equal(fromBrowser.resultHash, fromModule.resultHash, `${c.sym} ${c.tf}: resultHash`);
     assert.equal(canonicalize(fromBrowser, { nonFinite: 'null' }), canonicalize(fromModule, { nonFinite: 'null' }), `${c.sym} ${c.tf}: resumo inteiro`);
+  }
+});
+
+test('selo do navegador: o resumo com withNet (Veredito Líquido) dá o mesmo resultHash do servidor', () => {
+  const win = {};
+  new Function('window', browserEngineSource())(win);
+  new Function('window', browserSummarySource())(win);
+  const d = snapshotSeries('BTCUSDT', '1d');
+  const ctx = { symbol: 'BTCUSDT', timeframe: '1d', source: 'snapshot', windowDays: null };
+  const cfg = { mode: 'atr', tgt: 2, stp: 1, hold: 12 };
+  const servidor = summarize(engine.withNet(engine.analyze(d, { ...cfg }, {})), ctx);
+  const navegador = win.ArgosSummary.summarize(win.ArgosEngine.withNet(win.ArgosEngine.analyze(d, { ...cfg }, {})), ctx);
+  assert.equal(navegador.resultHash, servidor.resultHash);
+  assert.ok(servidor.setups.every((s) => 'net' in s), 'todo setup do resumo traz net');
+  // os caminhos que gravam ou comparam resultHash aplicam withNet antes do resumo
+  for (const f of ['lib/handlers/analyze.js', 'lib/jobs/termometro.js', 'lib/regra-laboratorio.js', 'web/js/platform.js']) {
+    const src = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+    assert.ok(src.includes('withNet('), f + ' aplica withNet');
   }
 });
 

@@ -458,6 +458,24 @@
     if (scroll) { const el = document.querySelector('#dash-live .chart-card'); if (el) el.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' }); }
   }
 
+  // Depois do custo (Veredito Líquido v0): `net` vem do motor (E.netOf, o mesmo cálculo de withNet) para o setup selecionado.
+  // Só taxa taker; spread e deslizamento não entram. Os três níveis e a fonte ficam no detalhe expansível.
+  const fmtSR = (x, d = 2) => (isFinite(x) ? (x >= 0 ? '+' : '−') + NF(d).format(Math.abs(x)) : '—');
+  function netHTML(A, s) {
+    let net = s.net;
+    if (!net && E.netOf && A.ind && A.outs) { try { net = E.netOf(s, A.d, A.ind, A.outs, A.cfg); } catch (e) { net = null; } }
+    const base = net && net.niveis && net.niveis.base; if (!base || !isFinite(base.expR)) return '';
+    const lv = E.COST_LEVELS || {};
+    const eq = isFinite(net.custoEquilibrio) && net.custoEquilibrio > 0 ? fmtN(net.custoEquilibrio * 100, 2) + '% do preço' : 'não existe (a expectância antes do custo já não é positiva)';
+    const rows = ['otimista', 'base', 'pessimista'].filter((k) => net.niveis[k]).map((k) => {
+      const n = net.niveis[k], f = lv[k] || {};
+      return '<tr><td>' + esc(k) + '</td><td>' + fmtN(n.custo * 100, 2) + '%</td><td>' + fmtSR(n.expR, 2) + ' R</td><td>' + fmtSPct(n.meanRet, 2) + '</td><td>' + esc(f.fonte || '—') + (f.lidaEm ? ' <span class="num-dim">(lida em ' + esc(f.lidaEm.split('-').reverse().join('/')) + ')</span>' : '') + '</td></tr>';
+    }).join('');
+    return '<div class="net-line" id="lvNet"><p class="note">Depois do custo (premissa base: taxa de ' + fmtN(base.custo * 100, 2) + '% ida e volta; sem spread nem deslizamento): expectância de ' + fmtSR(base.expR, 2) + ' R por operação; custo que zera a expectância: ' + eq + '.</p>' +
+      '<details class="sens" id="lvNetDet"><summary>Os três níveis de custo e a fonte</summary><div class="table-scroll"><table class="wf"><thead><tr><th>Nível</th><th>Custo ida e volta</th><th>Expectância</th><th>Retorno médio por gatilho</th><th>Fonte</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<p class="note">Expectância antes do custo: ' + fmtSR(net.expRBruta, 2) + ' R. O custo entra só como taxa taker, em fração do preço; spread, deslizamento e impostos não estão incluídos. Dados históricos: não garantem resultado futuro.</p></details></div>';
+  }
+
   function renderDetail(A) {
     const s = A.setups.find((x) => x.id === state.selected); if (!s) { $('lvDetail').innerHTML = ''; return; }
     const d = A.d, maxX = Math.max(0.5, ...Object.values(s.byRegime).map((r) => r.w / r.n), A.base.rate) * 1.05;
@@ -481,7 +499,7 @@
       stat('Taxa de acerto', fmtPct(s.winRate, 1), 'IC 95% ' + fmtPct(s.ci[0], 1) + '–' + fmtPct(s.ci[1], 1) + ' (' + (s.method === 'wilson' ? 'Wilson' : 'Bayes Beta-Binomial') + ')') +
       stat('Contra o acaso', (s.alphaPP >= 0 ? '+' : '−') + fmtN(Math.abs(s.alphaPP), 1) + ' pp', 'acaso ' + fmtPct(s.base, 1) + ' (taxa-base) · p ' + fmtP(s.pTwo) + ' · ajustado (' + s.family + ' testes) ' + fmtP(s.q)) +
       stat('Risco por gatilho', fmtSPct(s.cvar, 2), 'CVaR 5% · excursão adversa mediana ' + fmtSPct(s.maeMedian, 2)) +
-      '</div>' +
+      '</div>' + netHTML(A, s) +
       '<div class="dcols"><div><div class="mini-h">Walk-forward · treino acumulado → próxima janela</div>' + wf + '</div><div><div class="mini-h">Taxa de acerto por regime no gatilho · │ taxa-base</div><div class="rbars">' + rb + '</div><p class="note">Resultado médio por gatilho após custo de 0,1%: ' + fmtSPct(s.meanNet, 2) + ' · ' + s.timeouts + ' ' + pl(s.timeouts, 'gatilho terminou', 'gatilhos terminaram') + ' por prazo. ' + (V && regs.some((r) => V.bySetup[s.id][r].insufficient) ? 'Regime marcado como evidência insuficiente tem menos de ' + RV.MIN_EFFECTIVE + ' gatilhos efetivos: a barra é só descrição. ' : '') + 'Dados históricos: não garantem resultado futuro.</p></div></div>';
     $('lvShowTrig').onclick = () => selectSetup(s.id, true);
     $('lvOpenPine').onclick = () => openPine(s);
@@ -1111,7 +1129,7 @@
     const S = window.ArgosSummary; if (!S || !state.A) return '';
     const en = state.series[key(state.sym, state.tf)] || {};
     const source = en.source === 'live' && en.via === 'base' ? 'database' : (en.source || 'snapshot');
-    let s; try { s = S.summarize(state.A, { symbol: state.sym, timeframe: state.tf, source, windowDays: state.win >= 30 ? state.win : null }); } catch (e) { return ''; }
+    let s; try { s = S.summarize(E.withNet(state.A), { symbol: state.sym, timeframe: state.tf, source, windowDays: state.win >= 30 ? state.win : null }); } catch (e) { return ''; }
     return provHTML({ kind: 'motor', source, lastCandle: s.data.to, candles: s.data.candles, seriesHash: s.data.hash, resultHash: s.resultHash, engine: s.engine, symbol: state.sym, timeframe: state.tf, rule: s.input.cfg, windowDays: s.input.windowDays, consulted: [] });
   }
   function renderAiReport(final) {
@@ -1666,7 +1684,7 @@
   window.ArgosLive = {
     init, onShow, openCase, run: () => run(true, true), state,
     check: { scan: scanTerms, reportMd: () => reportToMarkdown(buildReport(state.A)), switchTo, shareUrl },
-    util: { E, SERVER_LLM, fmtN, fmtPct, fmtSPct, fmtP, fmtInt, fmtDate, fmtDay, esc, PAIR, TF_LABEL, pl, spanText, entry, dbSeries, refreshLive, cfgText, analysisFor, SENS_RULES, sameRule, sensHTML, scanTerms, copyText, regimeWhy, nowBrt, isoDay, refreshLive }
+    util: { E, SERVER_LLM, fmtN, fmtPct, fmtSPct, fmtP, fmtInt, fmtDate, fmtDay, esc, PAIR, TF_LABEL, pl, spanText, entry, dbSeries, refreshLive, cfgText, analysisFor, SENS_RULES, sameRule, sensHTML, scanTerms, copyText, getCode, askCode, proofUrl, regimeWhy, nowBrt, isoDay, refreshLive }
   };
 })();
 

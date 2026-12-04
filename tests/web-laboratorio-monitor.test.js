@@ -75,3 +75,58 @@ test('monitor: fora dos buscadores, só pede /api/analyze depois de o servidor a
   assert.doesNotMatch(js, /localStorage|sessionStorage|innerHTML|\.analyze\(/);
   assert.doesNotMatch(js, /\.sort\(/, 'nada de ordenar setups por "melhor"');
 });
+
+// ---- Registro com prova, custo no detalhe e regime anterior (checagem estática, no padrão acima)
+test('laboratório: "Registrar com prova" manda o spec lido ao POST de regra, com código de acesso e estados desenhados', () => {
+  const js = read('js', 'platform.js');
+  assert.match(js, /id="sbRegProva"[^>]*>Registrar com prova</);
+  const f = js.slice(js.indexOf('async function sbRegister'), js.indexOf('function sbRender'));
+  assert.match(f, /tipo: 'regra'/);
+  assert.match(f, /spec: x\.spec/, 'o spec é o mesmo objeto que foi a E.analyzeSpec');
+  assert.match(f, /'x-argos-code': U\.getCode\(\)/);
+  assert.match(f, /CFGW\.previsoes \|\| '\/api\/previsoes'/);
+  for (const estado of ["phase: 'busy'", "phase: 'auth'", "phase: 'ok'", "phase: 'err'"]) assert.ok(f.includes(estado), estado);
+  assert.match(f, /r\.status === 401 \|\| r\.status === 503/);
+  assert.match(f, /Código de acesso necessário/);
+  assert.match(f, /r\.status === 400/);
+  assert.match(f, /Sem rede/);
+  assert.match(js, /O veredito registrado é o do servidor, com esta regra testada isolada; testes anteriores desta sessão não entram na correção\./);
+  // texto do servidor só por textContent / validação; o painel de registro não usa innerHTML
+  const painel = js.slice(js.indexOf('function sbRegRender'), js.indexOf('async function sbRegister'));
+  assert.doesNotMatch(painel, /innerHTML/);
+  // o fluxo de leitura e teste continua
+  assert.match(js, /E\.analyzeSpec\(ser\.d, cfg, spec, \{ sym, tf \}\)/);
+  const live = read('js', 'live.js');
+  assert.match(live, /util: \{[^}]*getCode, askCode, proofUrl/);
+});
+
+test('ao vivo: custo depois da taxa no detalhe do setup, com três níveis e fonte, sem palavra proibida', () => {
+  const js = read('js', 'live.js');
+  const f = js.slice(js.indexOf('function netHTML'), js.indexOf('function renderDetail'));
+  assert.match(f, /E\.netOf\(s, A\.d, A\.ind, A\.outs, A\.cfg\)/);
+  assert.match(f, /Depois do custo \(premissa base: taxa de/);
+  assert.match(f, /sem spread nem deslizamento\): expectância de/);
+  assert.match(f, /custo que zera a expectância:/);
+  assert.match(f, /<details class="sens" id="lvNetDet">/);
+  assert.match(f, /\['otimista', 'base', 'pessimista'\]/);
+  assert.match(f, /f\.fonte/);
+  assert.match(f, /f\.lidaEm/);
+  assert.match(f, /if \(!base \|\| !isFinite\(base\.expR\)\) return ''/, 'net null não mostra nada');
+  assert.doesNotMatch(f, /lucro|ganho|garantid|recomend/i);
+  assert.match(js, /\+ netHTML\(A, s\) \+/);
+});
+
+test('monitor: regime desde quando e, se mudou há até 3 candles, de qual veio; só descritivo', () => {
+  const js = read('js', 'monitor.js');
+  assert.match(js, /'Regime ' \+ r\.label \+ ' desde ' \+ fmtCurto\(r\.since\)/);
+  assert.match(js, /n <= 3 && prev && prev\.label/);
+  assert.match(js, /'mudou de ' \+ prev\.label \+ ' para ' \+ r\.label \+ ' há '/);
+  assert.match(js, /j\.regime\.previous/);
+  assert.match(read('monitor.html'), /\.regime-mudou/);
+  assert.doesNotMatch(js, /Notification|Audio|\.play\(|alert\(/);
+});
+
+test('navegador: resumos comparados com o servidor passam por E.withNet (o servidor resume withNet(A))', () => {
+  assert.match(read('js', 'platform.js'), /sum: SUM\.summarize\(E\.withNet\(A\), \{ symbol: sym/);
+  assert.match(read('js', 'live.js'), /S\.summarize\(E\.withNet\(state\.A\),/);
+});
