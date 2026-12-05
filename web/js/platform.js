@@ -114,14 +114,16 @@
   const reviveCalib = (c) => Object.assign({}, c, { brier: nz(c.brier), brierRef: nz(c.brierRef), bss: nz(c.bss), ece: nz(c.ece) });
 
   // ================================================================ Registro da sessão (variações testadas)
-  // Cada variação testada (regra, ativo, tempo gráfico e regra de saída) entra na conta do ajuste de p. O registro fica no
+  // Cada variação testada (regra, ativo, tempo gráfico, regra de saída e janela de dados) entra na conta do ajuste de p. O registro fica no
   // localStorage; sem armazenamento ele vale até fechar a aba. Repetir o mesmo teste não conta duas vezes.
+  // Janela (win): dias consultados no Query; null é a janela inteira (o Sandbox e os registros antigos, sem o campo).
   const REG_KEY = 'argos.sandbox.registro.v1', SAVED_KEY = 'argos.sandbox.salvos.v1', REG_MAX = 500;
   const specOk = (spec) => {
     if (!spec || typeof spec !== 'object' || !Object.prototype.hasOwnProperty.call(E.SPEC_TYPES, spec.type)) return false;
     return E.SPEC_TYPES[spec.type].need.every((k) => (k === 'kind' ? spec.kind === 'sma' || spec.kind === 'ema' : typeof spec[k] === 'number' && isFinite(spec[k]) && spec[k] > 0 && spec[k] <= 400));
   };
-  const specKey = (spec, sym, tf, cfg) => JSON.stringify([Object.keys(spec).sort().map((k) => [k, spec[k]]), sym, tf, cfg.mode, cfg.tgt, cfg.stp, cfg.hold]);
+  const specKey = (spec, sym, tf, cfg, win) => JSON.stringify([Object.keys(spec).sort().map((k) => [k, spec[k]]), sym, tf, cfg.mode, cfg.tgt, cfg.stp, cfg.hold, win || 'all']);
+  const winOk = (w) => (typeof w === 'number' && w >= 30 && w <= 5000 ? w : null); // mesmos limites de windowDays na API
   const cfgOk = (c) => c && (c.mode === 'atr' || c.mode === 'pct') && [c.tgt, c.stp].every((v) => typeof v === 'number' && v >= 0.2 && v <= 20) && Number.isInteger(c.hold) && c.hold >= 2 && c.hold <= 60;
   const Reg = {
     tests: [], persisted: true,
@@ -132,15 +134,16 @@
       if (!Array.isArray(arr)) return;
       arr.slice(0, REG_MAX).forEach((t) => {
         if (!t || !specOk(t.spec) || !ASSETS.includes(t.sym) || !TFS.includes(t.tf) || !cfgOk(t.cfg) || !(t.pTwo >= 0 && t.pTwo <= 1) || !Number.isInteger(t.n) || !Number.isInteger(t.nEff)) return;
+        const win = winOk(t.win);
         this.tests.push({
-          key: specKey(t.spec, t.sym, t.tf, t.cfg), k: this.tests.length + 1, name: E.SPEC_TYPES[t.spec.type].nome(t.spec), spec: t.spec, sym: t.sym, tf: t.tf, cfg: { mode: t.cfg.mode, tgt: t.cfg.tgt, stp: t.cfg.stp, hold: t.cfg.hold },
+          key: specKey(t.spec, t.sym, t.tf, t.cfg, win), k: this.tests.length + 1, name: E.SPEC_TYPES[t.spec.type].nome(t.spec), spec: t.spec, sym: t.sym, tf: t.tf, cfg: { mode: t.cfg.mode, tgt: t.cfg.tgt, stp: t.cfg.stp, hold: t.cfg.hold }, win,
           n: t.n, nEff: t.nEff, winRate: nz(t.winRate), base: nz(t.base), alphaPP: nz(t.alphaPP), pTwo: t.pTwo, wf: { available: !!(t.wf && t.wf.available), consistent: !(t.wf && t.wf.available) || !!t.wf.consistent }
         });
       });
       this.adjust();
     },
     save() {
-      const out = this.tests.map((t) => ({ spec: t.spec, sym: t.sym, tf: t.tf, cfg: t.cfg, n: t.n, nEff: t.nEff, winRate: isFinite(t.winRate) ? t.winRate : null, base: isFinite(t.base) ? t.base : null, alphaPP: isFinite(t.alphaPP) ? t.alphaPP : null, pTwo: t.pTwo, wf: t.wf }));
+      const out = this.tests.map((t) => ({ spec: t.spec, sym: t.sym, tf: t.tf, cfg: t.cfg, win: t.win, n: t.n, nEff: t.nEff, winRate: isFinite(t.winRate) ? t.winRate : null, base: isFinite(t.base) ? t.base : null, alphaPP: isFinite(t.alphaPP) ? t.alphaPP : null, pTwo: t.pTwo, wf: t.wf }));
       this.persisted = store.set(REG_KEY, JSON.stringify(out));
     },
     // Benjamini-Hochberg sobre todas as variações da sessão (mesma função do banco de setups)
@@ -150,14 +153,14 @@
       this.tests.forEach((t, i) => { t.q = list[i].q; t.family = list[i].family; t.verdict = list[i].verdict; });
     },
     // devolve a entrada do registro (nova ou atualizada) ou null se o registro está cheio
-    record(spec, name, sym, tf, cfg, s) {
-      const key = specKey(spec, sym, tf, cfg);
+    record(spec, name, sym, tf, cfg, s, win) {
+      const key = specKey(spec, sym, tf, cfg, win);
       const stats = { n: s.n, nEff: s.nEff, winRate: s.winRate, base: s.base, alphaPP: s.alphaPP, pTwo: s.pTwo, wf: { available: !!(s.wf && s.wf.available), consistent: !(s.wf && s.wf.available) || !!s.wf.consistent } };
       let t = this.tests.find((x) => x.key === key);
       if (t) Object.assign(t, stats);
       else {
         if (this.tests.length >= REG_MAX) return null;
-        t = Object.assign({ key, k: this.tests.length + 1, name, spec: Object.assign({}, spec), sym, tf, cfg: { mode: cfg.mode, tgt: cfg.tgt, stp: cfg.stp, hold: cfg.hold } }, stats);
+        t = Object.assign({ key, k: this.tests.length + 1, name, spec: Object.assign({}, spec), sym, tf, cfg: { mode: cfg.mode, tgt: cfg.tgt, stp: cfg.stp, hold: cfg.hold }, win: win || null }, stats);
         this.tests.push(t);
       }
       this.adjust(); this.save();
@@ -261,7 +264,7 @@
           stateHTML('empty', 'Nenhum gatilho com desfecho nesta série', 'A regra não disparou depois do aquecimento de 200 candles, ou os disparos não têm a janela futura completa de ' + cfg.hold + ' candles. Sem gatilhos não há estatística, e este teste não entra na conta da sessão.');
         sbLog(); return;
       }
-      const t = Reg.record(spec, name, sym, tf, cfg, s);
+      const t = Reg.record(spec, name, sym, tf, cfg, s, null); // o Sandbox testa a janela inteira
       if (!t) { out.innerHTML = stateHTML('err', 'Registro da sessão cheio', 'O registro chegou a ' + REG_MAX + ' variações. Zerar o registro libera novos testes.'); return; }
       s.q = t.q; s.family = t.family; s.verdict = t.verdict;
       SB.last = { t, s, spec, name, sym, tf, cfg, d: res.d, calib: res.calib, reg: res.tech.regime.regime, ms: res.ms, source: ser.source, fallback: ser.fallback, code: $('sbCode').value };
@@ -365,7 +368,7 @@
   function sbLog() {
     const box = $('sbLog'), n = Reg.tests.length;
     if (!n) { box.innerHTML = '<div class="saved-empty">Nenhum teste nesta sessão ainda.</div>'; return; }
-    const rows = Reg.tests.slice().reverse().map((t) => '<div class="saved-item"><div class="saved-item-main"><span class="saved-item-name">' + t.k + '. ' + esc(t.name) + '</span><span class="saved-item-meta">' + esc(PAIR(t.sym) + ' ' + TF_LABEL[t.tf]) + ' · ' + esc(U.cfgText(t.cfg)) + ' · N ' + t.n + ' · acerto ' + fmtPct(t.winRate, 1) + ' vs base ' + fmtPct(t.base, 1) + ' · p ' + fmtP(t.pTwo) + ' → ajustado ' + fmtP(t.q) + '</span></div><span class="verdict ' + (TONE[t.verdict.key] || 'muted') + '">' + esc(t.verdict.label) + '</span></div>');
+    const rows = Reg.tests.slice().reverse().map((t) => '<div class="saved-item"><div class="saved-item-main"><span class="saved-item-name">' + t.k + '. ' + esc(t.name) + '</span><span class="saved-item-meta">' + esc(PAIR(t.sym) + ' ' + TF_LABEL[t.tf]) + ' · ' + esc(U.cfgText(t.cfg)) + ' · ' + esc(t.win ? 'janela de ' + fmtInt(t.win) + ' dias' : 'janela inteira') + ' · N ' + t.n + ' · acerto ' + fmtPct(t.winRate, 1) + ' vs base ' + fmtPct(t.base, 1) + ' · p ' + fmtP(t.pTwo) + ' → ajustado ' + fmtP(t.q) + '</span></div><span class="verdict ' + (TONE[t.verdict.key] || 'muted') + '">' + esc(t.verdict.label) + '</span></div>');
     box.innerHTML = '<div class="reg-head"><span>' + n + ' ' + pl(n, 'variação testada', 'variações testadas') + (Reg.persisted ? ' · registro salvo neste navegador' : ' · sem armazenamento no navegador: o registro vale até fechar a aba') + '</span><button type="button" class="btn btn-sm" id="sbReset">Zerar registro</button></div><div class="saved-list">' + rows.join('') + '</div>';
     $('sbReset').onclick = sbReset;
   }
@@ -464,7 +467,7 @@
     return later(() => {
       const res = E.analyzeSpec(d, Object.assign({}, cfg), custom.spec, { sym, tf });
       const s = res.setup;
-      if (s.n) { const t = Reg.record(custom.spec, custom.name, sym, tf, cfg, s); if (t) { s.q = t.q; s.family = t.family; s.verdict = t.verdict; } else { s.q = s.pTwo; s.family = 1; } } else { s.q = s.pTwo; s.family = 1; }
+      if (s.n) { const t = Reg.record(custom.spec, custom.name, sym, tf, cfg, s, win); if (t) { s.q = t.q; s.family = t.family; s.verdict = t.verdict; } else { s.q = s.pTwo; s.family = 1; } } else { s.q = s.pTwo; s.family = 1; }
       const A = { d, cfg: res.cfg, warm: res.warm, rstats: E.regimeStats(res.reg), base: res.base, setups: [s], calib: res.calib, tech: res.tech };
       return { sum: SUM.summarize(A, { symbol: sym, timeframe: tf, source: ser.source, windowDays: win || null }), d, source: ser.source, fallback: ser.fallback, empty: !s.n };
     });
