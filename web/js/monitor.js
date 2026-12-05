@@ -36,6 +36,14 @@ function el(tag, classe, texto) {
   return n;
 }
 
+/** Aviso do limite de chamadas (429): a mensagem do servidor; sem ela, o prazo do cabeçalho retry-after. */
+function avisoLimite(r, j) {
+  const msg = j && j.error && j.error.message;
+  if (msg) return String(msg);
+  const s = Number(r.headers && r.headers.get('retry-after'));
+  return 'Muitas consultas seguidas; tente de novo em ' + (s > 0 ? s + ' s.' : 'instantes.');
+}
+
 /** Cartão vazio da série, preenchido quando a análise chega. */
 function cartao(sym, tf) {
   const c = el('section', 'serie');
@@ -96,14 +104,19 @@ async function carregarSeries() {
   const cartoes = SERIES.map(([s, tf]) => { const c = cartao(s, tf); grade.appendChild(c); return c; });
   const t0 = Date.now();
   await Promise.all(SERIES.map(async ([s, tf], i) => {
+    let aviso = 'Não foi possível carregar esta série agora. Tente Atualizar.';
     try {
       const r = await fetch('/api/analyze?symbol=' + s + '&tf=' + tf, { cache: 'no-store' });
+      if (r.status === 429) {
+        aviso = avisoLimite(r, await r.json().catch(() => null));
+        throw new Error('resposta 429');
+      }
       const j = await r.json();
       if (!r.ok || !j || !j.setups) throw new Error('resposta ' + r.status);
       preencher(cartoes[i], j);
     } catch (e) {
       while (cartoes[i].childNodes.length > 1) cartoes[i].removeChild(cartoes[i].lastChild);
-      cartoes[i].appendChild(el('p', 'v-bad', 'Não foi possível carregar esta série agora. Tente Atualizar.'));
+      cartoes[i].appendChild(el('p', 'v-bad', aviso));
     }
   }));
   $('rodape').textContent = 'Atualizado em ' + fmtDate(new Date().toISOString()) + ' · 9 séries em ' + ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' s · motor e candles do servidor (/api/analyze, a mesma consulta do Ao vivo) · somente ferramenta de pesquisa; não é recomendação de investimento.';

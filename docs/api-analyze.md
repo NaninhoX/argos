@@ -48,9 +48,16 @@ Em `POST`, o corpo JSON aceita os mesmos campos; a regra de saída pode vir em `
 |---|---|---|
 | 400 | `requisicao_invalida` | parâmetro ausente ou fora da faixa |
 | 405 | `metodo_nao_permitido` | método diferente de GET e POST |
+| 429 | `limite_de_chamadas` | mais de 60 chamadas `GET` ou `POST` do mesmo endereço em 60 s; vem com `retry-after` (segundos) e `cache-control: no-store` |
 | 503 | `dados_indisponiveis` | candles não puderam ser lidos; nenhum número é devolvido |
 
 Se a Binance não responder, a resposta é `200` com `data.source = "snapshot"` e `data.liveError` preenchido: o resultado vale para os dados até o corte do snapshot.
+
+## Limite de chamadas e cache de série
+
+O limite é por endereço, em janela de 60 s. Com banco e `ARGOS_IP_HASH_KEY`, a contagem fica em `limite_taxa` (chave `analyze:` mais o HMAC do IP) e vale para todas as instâncias; sem um dos dois, ou com o banco fora ou lento, fica na memória da instância. Só a rota HTTP é limitada: quem chama o handler por dentro (MCP, previsões) não passa pelo limite.
+
+No caminho automático, a série carregada fica até 60 s na instância, por `symbol`, `tf` e `live`: consultas que mudam só a regra de saída ou a janela usam os mesmos candles. Carga com `liveError` ou `dbError` não fica guardada. `source=snapshot` não usa esse cache.
 
 ## Resposta curta
 
