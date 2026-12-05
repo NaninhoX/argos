@@ -10,6 +10,9 @@ Nenhuma mudança na lógica estatística nas entradas desta seção. O motor est
 
 ### Alterado (sprint da demonstração, rodada 2, 05/12/2026)
 - Argos AI: teto de 100 pedidos por código e por dia UTC (429 `daily_limit`), corpo de até 40 mil caracteres e teto de 120 mil para a conversa antes de cada chamada ao provedor. Contrato em `docs/api-argos-ai.md`; testes em `tests/argos-ai-teto.test.js`.
+- `tools/acesso.mjs` recusa argumento mal escrito (antes podia criar código sem validade) e o servidor local escuta só em `127.0.0.1`.
+- Telas: o último clique de série vence e falha de carga avisa; o Sandbox nomeia a base quando os candles vêm dela; só 401 pede código de novo (`/api/previsoes` e `/api/termometro/status` respondem 503 `indisponivel` quando o banco não confere o código); "Copiar Pine" usa o código testado; erro do Argos AI só cita texto parcial quando existe.
+- Plataforma que falha ao carregar oferece recarregar a página. O leitor de Pine recusa na leitura, com o motivo, o que o registro com prova recusaria. O motor não muda.
 
 ### Alterado (sprint da demonstração, rodada 1, 05/12/2026)
 - Guarda numérica do Argos AI: cada origem de número vale na própria escala, e percentual por extenso seguido de "%" passa a ser lido. A guarda continua sem conferir o papel do número (ADR 0006). Testes em `tests/ai-numeric-guard.test.js`.
