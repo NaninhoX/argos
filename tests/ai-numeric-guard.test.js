@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkNumbers, extractNumbers, collectToolNumbers, DEFAULT_EXCEPTIONS } from '../lib/ai/numeric-guard.js';
+import { createToolRunner, parseContext } from '../lib/ai/tools.js';
+import { snapshotSeries } from '../lib/data/series.js';
 
 const raws = (r) => r.unknown.map((u) => u.raw);
+const allBlocked = (list, tools, options) => { for (const bad of list) assert.deepEqual(raws(checkNumbers('valor ' + bad, tools, options)), [bad], bad); };
+const allAllowed = (list, tools, options) => { for (const ok of list) assert.deepEqual(raws(checkNumbers(ok, tools, options)), [], ok); };
 
 test('guarda: lê números em pt-BR (milhar, decimal, unidades)', () => {
   const t = extractNumbers('Fechou em 67.234,51, com 20,7% e −5,8 p.p.; p = 0,025; N = 290; alvo 2×ATR; 1.234 candles; 0.148; 67,2 mil');
@@ -93,4 +97,58 @@ test('guarda: notação científica, "por cento", dígitos de largura total e de
 test('guarda: hash em resultado de ferramenta não vira fonte de número', () => {
   const tools = [{ hash: '3e5a29c4f1b07d6e8a9c2f4b6d8e0a1c3e5a29c4f1b07d6e8a9c2f4b6d8e0a1c', n: 41 }];
   assert.deepEqual(raws(checkNumbers('taxa de 29% em 41 gatilhos', tools)), ['29%']);
+});
+
+test('guarda: valor inteiro ou igual a 1 não ganha escala de percentual', () => {
+  const tools = [{ ativo: 1, total: 5, k: 7, janela: 14, horas: 24, zero: 0 }];
+  allBlocked(['100%', '500%', '700%', '1400%', '2400%', '100 p.p.'], tools);
+  allAllowed(['1%', '5%', '7%', '14%', '24%', '0%', '24 p.p.'], tools);
+});
+
+test('guarda: fração entre 0 e 1 vale como percentual, salvo em chave que já diz pct ou pp', () => {
+  const pontos = [{ atr_pct_do_preco: 0.4, variacao_24h_pct: -0.9, diferenca_pp: 0.7, ic95_pct: [0.3, 0.6], PP_total: 0.8 }];
+  allBlocked(['40%', '90%', '70 p.p.', '30%', '60%', '80%'], pontos);
+  allAllowed(['0,4%', '-0,9%', '0,7 p.p.', '0,3% a 0,6%', '0,8%', '0,40'], pontos);
+  const fracoes = [{ confianca: 0.72, intervalo: [0.164, 0.257], diferenca: -0.058, optimo: 0.31, ppm: 0.45 }];
+  allAllowed(['72%', '16,4% a 25,7%', '−5,8 p.p.', '31%', '45%', '0,72'], fracoes);
+});
+
+test('guarda: número dentro de string só vale na própria escala', () => {
+  const tools = [{ criterio: 'limite de 0,4 e fator 7', lista: ['0.9'] }, 'taxa-base: 0,6'];
+  allBlocked(['40%', '700%', '90%', '60%'], tools);
+  allAllowed(['0,4%', '0,40', '7%', '0,9', '0,6%'], tools);
+});
+
+test('guarda: número de nome de chave só vale sem unidade; com % ou p.p., só o nível de ic, cvar e var', () => {
+  const tools = [{ rsi14: 41.3, ema20: 61000.5, mm200: 60000.5, cvar5_1candle_pct: -2.32, ic95_pct: [16.4, 25.7], var99: 3.5, maior_queda_500_candles_pct: -7.5, variacao_24h_pct: 0.4, retorno_7d_pct: 3.9 }];
+  allAllowed(['RSI de 14 períodos', 'EMA20', 'MM200', 'IC 95%', 'CVaR 5%', 'VaR 99%', 'janela de 500 candles', 'variação em 24 horas e em 7 dias'], tools, { patterns: [], smallIntMax: -1 });
+  allBlocked(['14%', '1400%', '20%', '200%', '500%', '2400%', '700%', '24%', '1%', '99 mil', '200×'], tools);
+  allBlocked(['20 p.p.'], tools);
+  allBlocked(['9500%', '9900%'], tools);
+});
+
+test('guarda: percentual por extenso seguido de "%" é bloqueado', () => {
+  const tools = [{ taxa: 0.7, n: 70 }];
+  allBlocked(['setenta %', 'setenta%', 'Três %', 'cem %', 'quinhentos %', 'catorze %', 'mil %', 'zero %'], tools);
+  assert.deepEqual(raws(checkNumbers('acerto de setenta e duas %', tools)), ['duas %']);
+  allAllowed(['o %K do estocástico', 'a coluna % mostra a taxa', 'em % do preço', 'algum % de 70%'], tools);
+});
+
+test('guarda: sobre a saída real das ferramentas, percentual fora da fonte é bloqueado', async () => {
+  const context = parseContext({ symbol: 'BTCUSDT', timeframe: '4h' }).value;
+  const runner = createToolRunner({ context, loadSeries: async (symbol, timeframe) => ({ d: snapshotSeries(symbol, timeframe), source: 'snapshot' }) });
+  const leitura = (await runner.run('obter_leitura_tecnica', '{}')).content;
+  const banco = (await runner.run('consultar_banco_de_setups', '{}')).content;
+  const tools = [leitura, banco];
+  allBlocked(['100%', '500%', '700%', '1400%', '2400%', 'setenta %'], tools);
+  allAllowed(['IC 95%', 'CVaR 5%', 'EMA20', 'MM200', 'RSI de 14 períodos'], tools, { patterns: [], smallIntMax: -1 });
+  const br = (x) => String(Math.abs(x)).replace('.', ',');
+  const t = JSON.parse(leitura), s = JSON.parse(banco)[0];
+  allAllowed([`${br(t.risco.atr_pct_do_preco)}%`, `RSI em ${br(t.indicadores.rsi14)}`, `${br(s.taxa_acerto_pct)}%`, `${br(s.diferenca_pp)} p.p.`, `p = ${br(s.p_ajustado_bh)}`], tools);
+});
+
+test('guarda: objeto sob chave em pontos passa a marca aos filhos', () => {
+  const tools = [{ participacao_na_janela_pct: { STRUCTURAL_BREAK: 0.4, outros: { RESTO: 0.9 } } }];
+  assert.deepEqual(raws(checkNumbers('Quebra em 40% e resto em 90%.', tools)), ['40%', '90%']);
+  assert.equal(checkNumbers('Quebra em 0,4% e resto em 0,9%.', tools).ok, true);
 });
