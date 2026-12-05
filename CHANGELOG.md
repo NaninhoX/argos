@@ -10,10 +10,10 @@ Nenhuma mudança na lógica estatística nas entradas desta seção. O motor est
 
 ### Alterado (sprint da demonstração, rodada 1, 05/12/2026)
 - Guarda numérica do Argos AI: cada origem de número vale na própria escala, e percentual por extenso seguido de "%" passa a ser lido. A guarda continua sem conferir o papel do número (ADR 0006). Testes em `tests/ai-numeric-guard.test.js`.
-- Conformidade: o texto é normalizado antes da busca, a janela de negação fica mais curta e há regras de ordem no começo de frase; a mesma lógica vale no navegador. Testes em `tests/compliance.test.js`.
+- Conformidade: o texto é normalizado antes da busca, a negação deixa de valer depois de dois-pontos, ponto e vírgula, travessão ou "mas", e há regras de ordem no começo de frase; a mesma lógica vale no navegador. Testes em `tests/compliance.test.js`.
 - `/api/analyze`: limite de 60 chamadas por minuto por endereço (resposta 429 com `retry-after`) e cache de 60 s da série lida. Contrato em `docs/api-analyze.md`; testes em `tests/analyze-limite-cache.test.js` e `tests/web-monitor-limite.test.js`.
 - Registro da sessão (Laboratório e Query): a janela de dados conta como variação no ajuste de p. Testes em `tests/web-registro-janela.test.js`.
-- Série ao vivo, no servidor e no navegador: a busca pagina até o fim do snapshot; com histórico incompleto, a série não encolhe e a tela diz. Testes em `tests/serie-ao-vivo-paginas.test.js`.
+- Série ao vivo, no servidor e no navegador: a busca pagina até o fim do snapshot; com histórico incompleto, a série não encolhe e a tela diz. O resultado do Laboratório passa a nomear a base de candles quando a série vem dela. Testes em `tests/serie-ao-vivo-paginas.test.js`.
 - Argos AI: a gravação da auditoria de ferramenta tem o mesmo prazo da do `query_log`. Teste em `tests/ai-tool-audit-prazo.test.js`.
 
 ### Corrigido (relatório do Argos AI, 02/12/2026)

@@ -206,7 +206,8 @@
     const kept = en.source === 'live' && en.via !== 'base' && en.liveError ? (en.liveIncomplete ? 'veio incompleta' : 'falhou') : ''; // ao vivo anterior mantido
     return { d: en.d, source: en.via === 'base' ? 'database' : en.source, fallback: en.source === 'live' ? '' : motivo, kept };
   }
-  const seriesLine = (sym, tf, d, source) => PAIR(sym) + ' ' + TF_LABEL[tf] + ' · ' + fmtInt(d.n) + ' candles até ' + fmtDay(d.t[d.n - 1]) + ' · ' + (source === 'live' ? 'Binance Spot ao vivo' : source === 'database' ? 'base de candles da Stratum (Binance Spot)' : 'snapshot versionado');
+  const sourceName = (source) => (source === 'live' ? 'Binance Spot ao vivo' : source === 'database' ? 'base de candles da Stratum (Binance Spot)' : 'snapshot versionado');
+  const seriesLine = (sym, tf, d, source) => PAIR(sym) + ' ' + TF_LABEL[tf] + ' · ' + fmtInt(d.n) + ' candles até ' + fmtDay(d.t[d.n - 1]) + ' · ' + sourceName(source);
 
   const keptNote = (x) => (x.kept ? '<div class="warnings"><div class="warning-item"><span class="mark">⚠</span> A última atualização de candles ' + x.kept + '. Foi usada a série anterior, até ' + fmtDay(x.d.t[x.d.n - 1]) + '.</div></div>' : '');
 
@@ -336,7 +337,7 @@
     const x = SB.last; if (!x) return;
     const { s, t } = x, fam = Reg.tests.length;
     $('sbOut').innerHTML =
-      '<p class="pv-context"><strong>' + esc(x.name) + '</strong> · ' + esc(PAIR(x.sym) + ' ' + TF_LABEL[x.tf]) + ' · ' + esc(U.cfgText(x.cfg)) + ' · ' + fmtInt(x.d.n - 200) + ' candles avaliados (' + fmtDay(x.d.t[200]) + ' a ' + fmtDay(x.d.t[x.d.n - 1]) + ') · ' + (x.source === 'live' ? 'Binance Spot ao vivo' : 'snapshot versionado') + ' · variação ' + t.k + ' da sessão · motor em ' + fmtN(x.ms, 0) + ' ms</p>' +
+      '<p class="pv-context"><strong>' + esc(x.name) + '</strong> · ' + esc(PAIR(x.sym) + ' ' + TF_LABEL[x.tf]) + ' · ' + esc(U.cfgText(x.cfg)) + ' · ' + fmtInt(x.d.n - 200) + ' candles avaliados (' + fmtDay(x.d.t[200]) + ' a ' + fmtDay(x.d.t[x.d.n - 1]) + ') · ' + sourceName(x.source) + ' · variação ' + t.k + ' da sessão · motor em ' + fmtN(x.ms, 0) + ' ms</p>' +
       (x.fallback ? '<div class="warnings"><div class="warning-item"><span class="mark">⚠</span> Candles ao vivo indisponíveis (' + esc(x.fallback) + '). O teste usou o snapshot versionado, até ' + fmtDay(x.d.t[x.d.n - 1]) + '.</div></div>' : '') + keptNote(x) +
       statCards(s, x.calib, fam + ' ' + pl(fam, 'variação', 'variações') + ' na sessão') + adjustHTML(s, fam) + riskAndRegime(s, x.reg) + wfCard(s, x.d) + warningsFor(s, fam, x.d, x.cfg) +
       '<details class="sens" id="sbSens" open><summary>Sensibilidade à regra de saída</summary><p class="note">A mesma regra sua sob duas regras de saída alternativas (alvo 1×ATR, stop 1×ATR, 12 candles; e alvo 3×ATR, stop 1×ATR, 20 candles). Mostra se o sinal contra o acaso depende da regra de saída escolhida. Não conta como variação da sessão.</p><button type="button" class="btn btn-sm" id="sbSensBtn">Calcular com as duas regras</button><div id="sbSensOut" role="status"></div></details>' +

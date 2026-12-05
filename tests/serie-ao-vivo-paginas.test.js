@@ -351,3 +351,15 @@ test('Laboratório e Query: série no snapshot por histórico incompleto diz o m
   assert.ok(src.includes('+ keptNote(local) +'));
   assert.equal(src.split('kept: ser.kept').length - 1, 3);
 });
+
+test('Laboratório: o resultado nomeia a fonte certa, também quando os candles vêm da base', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../web/js/platform.js', import.meta.url), 'utf8');
+  const linha = src.split(/\r?\n/).find((l) => l.includes('const sourceName ='));
+  assert.ok(linha);
+  const sourceName = new Function(linha + ';return sourceName;')();
+  assert.equal(sourceName('live'), 'Binance Spot ao vivo');
+  assert.equal(sourceName('database'), 'base de candles da Stratum (Binance Spot)');
+  assert.equal(sourceName('snapshot'), 'snapshot versionado');
+  assert.ok(src.includes('+ sourceName(x.source) +'));
+});
