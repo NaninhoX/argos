@@ -51,7 +51,7 @@ Em `POST`, o corpo JSON aceita os mesmos campos; a regra de saída pode vir em `
 | 429 | `limite_de_chamadas` | mais de 60 chamadas `GET` ou `POST` do mesmo endereço em 60 s; vem com `retry-after` (segundos) e `cache-control: no-store` |
 | 503 | `dados_indisponiveis` | candles não puderam ser lidos; nenhum número é devolvido |
 
-Se a Binance não responder, a resposta é `200` com `data.source = "snapshot"` e `data.liveError` preenchido: o resultado vale para os dados até o corte do snapshot.
+Sem banco, a busca ao vivo pagina para trás (1000 candles por página, no máximo 8) até encostar no fim do snapshot. Se a Binance não responder, ou se o histórico recente vier incompleto (página que falha, vem vazia ou o teto é atingido antes de encostar), a resposta é `200` com `data.source = "snapshot"` e `data.liveError` preenchido: o resultado vale para os dados até o corte do snapshot. A série nunca sai mais curta por causa disso.
 
 ## Limite de chamadas e cache de série
 

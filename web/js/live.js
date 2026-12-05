@@ -93,32 +93,49 @@
     dbCache[k] = { at: Date.now(), v };
     return v;
   }
-  async function fromBase(sym, tf) { // usa a série da base como série "viva" quando a Binance não respondeu
-    const en = entry(sym, tf), db = await dbSeries(sym, tf);
+  async function fromBase(sym, tf) { // usa a série da base como série "viva" quando a Binance não entregou a dela
+    const db = await dbSeries(sym, tf);
     if (!db) return false;
-    const changed = en.via !== 'base' || db.d.t[db.d.n - 1] !== en.d.t[en.d.n - 1];
+    const en = entry(sym, tf), last = db.d.t[db.d.n - 1], shown = en.d.t[en.d.n - 1]; // registro lido depois da espera
+    // série ao vivo não dá lugar a uma pior: último candle mais antigo, ou menos candles sem candle mais novo
+    if (en.source === 'live' && (last < shown || (last === shown && db.d.n < en.d.n))) return false;
+    const changed = en.via !== 'base' || last !== shown;
     state.series[key(sym, tf)] = { d: db.d, source: 'live', via: 'base', updatedAt: Date.now() };
     return changed;
   }
+  // A atualização pela Binance não veio inteira: tenta a base; sem ela, fica a série que já estava. O aviso vai no
+  // registro que sobrar (renderSource o mostra); a próxima atualização boa cria um registro sem aviso.
+  async function liveFailed(sym, tf, message, incomplete) {
+    let changed = false;
+    try { changed = await fromBase(sym, tf); } catch (e) { /* sem base: fica a série anterior */ }
+    const en = entry(sym, tf);
+    en.liveError = message; en.liveIncomplete = incomplete;
+    return changed;
+  }
+  const LIVE_MAX_PAGES = 8; // páginas de 1000 candles por busca, contando a primeira (mesmo teto de lib/data/series.js)
   async function refreshLive(sym, tf) {
-    const en = entry(sym, tf), snapD = E.decodeSnapshot(SNAP.series[key(sym, tf)]);
+    entry(sym, tf);
+    const snapD = E.decodeSnapshot(SNAP.series[key(sym, tf)]);
     try {
-      const now = Date.now();
+      const now = Date.now(), dt = snapD.dt, snapEnd = snapD.t[snapD.n - 1];
       let rows = E.fromBinance(await fetchKlines(sym, tf, 1000), now);
-      if (!rows.length) return await fromBase(sym, tf);
-      const dt = snapD.dt, snapEnd = snapD.t[snapD.n - 1];
-      if (rows[0][0] > snapEnd + dt) {
-        try { rows = E.fromBinance(await fetchKlines(sym, tf, 1000, rows[0][0] * 1000 - 1), now).concat(rows); } catch (e) { /* segue com 1000 */ }
+      if (!rows.length) return await liveFailed(sym, tf, 'nenhum candle fechado recebido', true);
+      // pagina para trás até encostar no fim do snapshot: série com histórico incompleto não é montada
+      for (let pages = 1; pages < LIVE_MAX_PAGES && rows[0][0] > snapEnd + dt; pages++) {
+        let older;
+        try { older = E.fromBinance(await fetchKlines(sym, tf, 1000, rows[0][0] * 1000 - 1), now); } catch (e) { break; }
+        older = older.filter((r) => r[0] < rows[0][0]);
+        if (!older.length) break;
+        rows = older.concat(rows);
       }
-      const empty = { t: [], o: [], h: [], l: [], c: [], v: [], n: 0, dt };
-      let merged = rows[0][0] <= snapEnd + dt ? E.mergeSeries(snapD, rows, dt) : E.mergeSeries(empty, rows, dt);
-      merged = E.sliceSeries(merged, { '1h': 5200, '4h': 26000, '1d': 4200 }[tf]);
-      const changed = en.source !== 'live' || merged.t[merged.n - 1] !== en.d.t[en.d.n - 1];
+      if (rows[0][0] > snapEnd + dt) return await liveFailed(sym, tf, 'histórico recente veio incompleto', true);
+      const merged = E.sliceSeries(E.mergeSeries(snapD, rows, dt), { '1h': 5200, '4h': 26000, '1d': 4200 }[tf]);
+      const en = entry(sym, tf);
+      const changed = en.source !== 'live' || en.via === 'base' || merged.t[merged.n - 1] !== en.d.t[en.d.n - 1];
       state.series[key(sym, tf)] = { d: merged, source: 'live', updatedAt: now };
       return changed;
     } catch (e) {
-      en.liveError = String((e && e.message) || e);
-      try { return await fromBase(sym, tf); } catch (e2) { return false; }
+      return liveFailed(sym, tf, String((e && e.message) || e), false);
     }
   }
 
@@ -325,12 +342,15 @@
   }
   function renderSource() {
     const en = entry(state.sym, state.tf), d = en.d, last = d.t[d.n - 1], el = $('lvSrc');
-    if (en.source === 'live' && en.via === 'base') { el.classList.add('live'); $('lvSrcText').innerHTML = '<b>Base de candles</b> · Binance Spot via Stratum · último candle fechado ' + fmtDate(last) + ' · tenta o ao vivo a cada 60 s'; }
-    else if (en.source === 'live') { el.classList.add('live'); $('lvSrcText').innerHTML = '<b>Ao vivo</b> · Binance Spot · último candle fechado ' + fmtDate(last) + ' · atualiza a cada 60 s'; }
-    else {
-      el.classList.remove('live');
-      $('lvSrcText').innerHTML = '<b>Dados reais</b> · Binance Spot · snapshot até ' + fmtDate(last) + (en.liveError ? ' · sem conexão com a Binance agora' : ' · conectando à Binance…');
-    }
+    const fail = en.liveError ? 'última atualização ' + (en.liveIncomplete ? 'incompleta' : 'falhou') : ''; // última atualização pela Binance sem sucesso
+    let live = true, html;
+    if (en.source === 'live' && en.via === 'base') html = '<b>Base de candles</b> · Binance Spot via Stratum · último candle fechado ' + fmtDate(last) + (fail ? ' · ' + fail + '; mostrando a base de candles' : '') + ' · tenta o ao vivo a cada 60 s';
+    else if (en.source === 'live' && fail) { live = false; html = '<b>Série anterior</b> · Binance Spot · último candle fechado ' + fmtDate(last) + ' · ' + fail + '; mantida a série anterior · tenta de novo a cada 60 s'; }
+    else if (en.source === 'live') html = '<b>Ao vivo</b> · Binance Spot · último candle fechado ' + fmtDate(last) + ' · atualiza a cada 60 s';
+    else { live = false; html = '<b>Dados reais</b> · Binance Spot · snapshot até ' + fmtDate(last) + (!fail ? ' · conectando à Binance…' : en.liveIncomplete ? ' · ' + fail + '; mostrando o snapshot' : ' · sem conexão com a Binance agora'); }
+    if (live) el.classList.add('live'); else el.classList.remove('live');
+    const box = $('lvSrcText');
+    if (box.innerHTML !== html) box.innerHTML = html; // sem mudança, a região aria-live não é reescrita
   }
 
   // ------------------------------------------------------------ pipeline
@@ -1702,7 +1722,7 @@
     setTimeout(renderRegimeScreen, 60);
     // A tela Regime usa as séries diárias: completa com os candles novos (Binance ou base da Stratum) e redesenha se algo mudou.
     Promise.all(['BTCUSDT', 'ETHUSDT', 'SOLUSDT'].map((sy) => refreshLive(sy, '1d').catch(() => false))).then((r) => { if (r.some(Boolean)) renderRegimeScreen(); });
-    state.liveTimer = setInterval(() => { if (document.visibilityState !== 'visible') return; const s1 = state.sym, t1 = state.tf; refreshLive(s1, t1).then((ch) => { if (ch && s1 === state.sym && t1 === state.tf) run(false, true); }); }, 60000);
+    state.liveTimer = setInterval(() => { if (document.visibilityState !== 'visible') return; const s1 = state.sym, t1 = state.tf; refreshLive(s1, t1).then((ch) => { if (s1 !== state.sym || t1 !== state.tf) return; if (ch) run(false, true); else if (state.A) renderSource(); }); }, 60000);
   }
   window.ArgosLive = {
     init, onShow, openCase, run: () => run(true, true), state,

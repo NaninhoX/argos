@@ -202,9 +202,13 @@
     const fresh = en0.source === 'live' && en0.updatedAt && Date.now() - en0.updatedAt < 5 * 60 * 1000;
     if (!fresh && typeof U.refreshLive === 'function') { try { await U.refreshLive(sym, tf); } catch (e) { /* refreshLive guarda o erro no próprio registro da série */ } }
     const en = U.entry(sym, tf);
-    return { d: en.d, source: en.via === 'base' ? 'database' : en.source, fallback: en.source === 'live' ? '' : (en.liveError ? 'a Binance não respondeu' : 'sem resposta da Binance') };
+    const motivo = !en.liveError ? 'sem resposta da Binance' : en.liveIncomplete ? 'o histórico recente da Binance veio incompleto' : 'a Binance não respondeu';
+    const kept = en.source === 'live' && en.via !== 'base' && en.liveError ? (en.liveIncomplete ? 'veio incompleta' : 'falhou') : ''; // ao vivo anterior mantido
+    return { d: en.d, source: en.via === 'base' ? 'database' : en.source, fallback: en.source === 'live' ? '' : motivo, kept };
   }
   const seriesLine = (sym, tf, d, source) => PAIR(sym) + ' ' + TF_LABEL[tf] + ' · ' + fmtInt(d.n) + ' candles até ' + fmtDay(d.t[d.n - 1]) + ' · ' + (source === 'live' ? 'Binance Spot ao vivo' : source === 'database' ? 'base de candles da Stratum (Binance Spot)' : 'snapshot versionado');
+
+  const keptNote = (x) => (x.kept ? '<div class="warnings"><div class="warning-item"><span class="mark">⚠</span> A última atualização de candles ' + x.kept + '. Foi usada a série anterior, até ' + fmtDay(x.d.t[x.d.n - 1]) + '.</div></div>' : '');
 
   // ================================================================ Sandbox
   const SB = { spec: null, name: '', read: null, last: null, running: false, timer: null, resetTimer: null, resetArmed: false };
@@ -267,7 +271,7 @@
       const t = Reg.record(spec, name, sym, tf, cfg, s, null); // o Sandbox testa a janela inteira
       if (!t) { out.innerHTML = stateHTML('err', 'Registro da sessão cheio', 'O registro chegou a ' + REG_MAX + ' variações. Zerar o registro libera novos testes.'); return; }
       s.q = t.q; s.family = t.family; s.verdict = t.verdict;
-      SB.last = { t, s, spec, name, sym, tf, cfg, d: res.d, calib: res.calib, reg: res.tech.regime.regime, ms: res.ms, source: ser.source, fallback: ser.fallback, code: $('sbCode').value };
+      SB.last = { t, s, spec, name, sym, tf, cfg, d: res.d, calib: res.calib, reg: res.tech.regime.regime, ms: res.ms, source: ser.source, fallback: ser.fallback, kept: ser.kept, code: $('sbCode').value };
       sbRender(); sbLog(); sbDataLine();
       emitResult('sandbox', out);
       if (typeof out.scrollIntoView === 'function') out.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
@@ -333,7 +337,7 @@
     const { s, t } = x, fam = Reg.tests.length;
     $('sbOut').innerHTML =
       '<p class="pv-context"><strong>' + esc(x.name) + '</strong> · ' + esc(PAIR(x.sym) + ' ' + TF_LABEL[x.tf]) + ' · ' + esc(U.cfgText(x.cfg)) + ' · ' + fmtInt(x.d.n - 200) + ' candles avaliados (' + fmtDay(x.d.t[200]) + ' a ' + fmtDay(x.d.t[x.d.n - 1]) + ') · ' + (x.source === 'live' ? 'Binance Spot ao vivo' : 'snapshot versionado') + ' · variação ' + t.k + ' da sessão · motor em ' + fmtN(x.ms, 0) + ' ms</p>' +
-      (x.fallback ? '<div class="warnings"><div class="warning-item"><span class="mark">⚠</span> Candles ao vivo indisponíveis (' + esc(x.fallback) + '). O teste usou o snapshot versionado, até ' + fmtDay(x.d.t[x.d.n - 1]) + '.</div></div>' : '') +
+      (x.fallback ? '<div class="warnings"><div class="warning-item"><span class="mark">⚠</span> Candles ao vivo indisponíveis (' + esc(x.fallback) + '). O teste usou o snapshot versionado, até ' + fmtDay(x.d.t[x.d.n - 1]) + '.</div></div>' : '') + keptNote(x) +
       statCards(s, x.calib, fam + ' ' + pl(fam, 'variação', 'variações') + ' na sessão') + adjustHTML(s, fam) + riskAndRegime(s, x.reg) + wfCard(s, x.d) + warningsFor(s, fam, x.d, x.cfg) +
       '<details class="sens" id="sbSens" open><summary>Sensibilidade à regra de saída</summary><p class="note">A mesma regra sua sob duas regras de saída alternativas (alvo 1×ATR, stop 1×ATR, 12 candles; e alvo 3×ATR, stop 1×ATR, 20 candles). Mostra se o sinal contra o acaso depende da regra de saída escolhida. Não conta como variação da sessão.</p><button type="button" class="btn btn-sm" id="sbSensBtn">Calcular com as duas regras</button><div id="sbSensOut" role="status"></div></details>' +
       '<div class="action-row">' + (FEATURES.query ? '<button type="button" class="btn" id="sbSave">Salvar para o Query</button>' : '') + '<button type="button" class="btn btn-ghost-blue" id="sbCopyPine">Copiar Pine com a evidência</button><button type="button" class="btn" id="sbRegProva" title="O servidor roda esta regra e registra o veredito com data comprovável">Registrar com prova</button><span class="toast" id="sbToast" role="status"></span></div>' +
@@ -459,7 +463,7 @@
       });
       Q.cache.push(hit); while (Q.cache.length > 4) Q.cache.shift();
     }
-    return { sum: hit.sum, d, source: ser.source, fallback: ser.fallback };
+    return { sum: hit.sum, d, source: ser.source, fallback: ser.fallback, kept: ser.kept };
   }
   // Setup do Sandbox: motor no navegador, com o p ajustado pelas variações da sessão; resumo no mesmo formato da API
   async function qLocalCustom(custom, sym, tf, cfg, win, live) {
@@ -469,7 +473,7 @@
       const s = res.setup;
       if (s.n) { const t = Reg.record(custom.spec, custom.name, sym, tf, cfg, s, win); if (t) { s.q = t.q; s.family = t.family; s.verdict = t.verdict; } else { s.q = s.pTwo; s.family = 1; } } else { s.q = s.pTwo; s.family = 1; }
       const A = { d, cfg: res.cfg, warm: res.warm, rstats: E.regimeStats(res.reg), base: res.base, setups: [s], calib: res.calib, tech: res.tech };
-      return { sum: SUM.summarize(A, { symbol: sym, timeframe: tf, source: ser.source, windowDays: win || null }), d, source: ser.source, fallback: ser.fallback, empty: !s.n };
+      return { sum: SUM.summarize(A, { symbol: sym, timeframe: tf, source: ser.source, windowDays: win || null }), d, source: ser.source, fallback: ser.fallback, kept: ser.kept, empty: !s.n };
     });
   }
   // Selo: compara o resultHash do servidor com o do navegador, só quando os dois usaram os mesmos candles
@@ -545,7 +549,7 @@
     const fallbackNote = local.fallback ? '<div class="warnings"><div class="warning-item"><span class="mark">⚠</span> Candles ao vivo indisponíveis no navegador (' + esc(local.fallback) + '). O navegador usou o snapshot versionado.</div></div>' : '';
     $('qOut').innerHTML =
       '<div class="regime-badge-row"><span class="lbl">Regime atual:</span><span class="regime-chip ' + (REG_CLS[regNow.regime] || 'lv') + '">' + esc(regNow.label || (E.REGIMES[regNow.regime] || {}).label || regNow.regime) + '</span><span class="lbl">' + esc(PAIR(c.sym) + ' ' + TF_LABEL[c.tf] + ' · ' + (custom ? custom.name : s.nome)) + '</span></div>' +
-      sealHTML(seal) + fallbackNote +
+      sealHTML(seal) + fallbackNote + keptNote(local) +
       (serverOk && c.brief ? '<p class="pv-note">A resposta curta (brief=1) traz só a identificação do resultado. As estatísticas abaixo vêm do cálculo no navegador, com o mesmo motor.</p>' : '') +
       statCards(s, calib, famTxt) + (s.wf ? wfCard(s, dLike) : '') + warningsFor(s, famN, dLike, c.cfg) +
       (custom
