@@ -1240,6 +1240,7 @@
   const AI_NAO_LIBERADO = 'O Argos AI está configurado e integrado, mas a geração de texto ainda não foi liberada nesta versão. O relatório do motor, com os mesmos números, segue disponível na outra aba.';
   const AI_ERR = {
     rate_limited: 'Muitas chamadas seguidas ou limite de uso atingido. Tente de novo em alguns minutos.',
+    daily_limit: 'Teto diário deste código de acesso atingido (100 pedidos por dia). O contador zera às 21h de Brasília (00h UTC). O relatório do motor segue disponível na outra aba.',
     refused: 'O pedido foi recusado. O relatório do motor segue disponível na outra aba.', empty_completion: 'O Argos AI não produziu texto. Tente de novo.',
     prompt_too_large: 'Dados grandes demais para uma chamada.', data_unavailable: 'O servidor não conseguiu carregar os dados do motor agora. Nenhum texto foi gerado; tente de novo em instantes.', tool_limit: 'O Argos AI pediu consultas demais ao motor. Tente de novo.', invalid_tool_call: 'O provedor de IA pediu uma consulta inválida. Tente de novo.', upstream_error: 'Falha temporária de conexão. O texto parcial foi mantido; tente de novo.', cancelled: 'Interrompido.',
     unauthorized: 'Código de acesso ausente ou incorreto.', insufficient_balance: AI_NAO_LIBERADO,

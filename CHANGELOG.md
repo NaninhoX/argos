@@ -8,6 +8,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 Nenhuma mudança na lógica estatística nas entradas desta seção. O motor está na versão 1.4.0 (seção abaixo), aditiva.
 
+### Alterado (sprint da demonstração, rodada 2, 05/12/2026)
+- Argos AI: teto de 100 pedidos por código e por dia UTC (429 `daily_limit`), corpo de até 40 mil caracteres e teto de 120 mil para a conversa antes de cada chamada ao provedor. Contrato em `docs/api-argos-ai.md`; testes em `tests/argos-ai-teto.test.js`.
+
 ### Alterado (sprint da demonstração, rodada 1, 05/12/2026)
 - Guarda numérica do Argos AI: cada origem de número vale na própria escala, e percentual por extenso seguido de "%" passa a ser lido. A guarda continua sem conferir o papel do número (ADR 0006). Testes em `tests/ai-numeric-guard.test.js`.
 - Conformidade: o texto é normalizado antes da busca, a negação deixa de valer depois de dois-pontos, ponto e vírgula, travessão ou "mas", e há regras de ordem no começo de frase; a mesma lógica vale no navegador. Testes em `tests/compliance.test.js`.

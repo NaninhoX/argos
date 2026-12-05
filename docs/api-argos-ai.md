@@ -21,7 +21,7 @@ Cabeçalhos: `content-type: application/json`; `x-argos-code` (código de acesso
 }
 ```
 
-Corpo de até 400 mil caracteres. Campos fora dessa lista são ignorados: o cliente não escolhe modelo, parâmetros do provedor nem ferramentas.
+Corpo de até 40 mil caracteres de JSON (o pedido do site tem cerca de 2.900). A conversa, com os resultados de ferramenta, tem teto de 120 mil antes de cada chamada ao provedor. Campos fora dessa lista são ignorados: o cliente não escolhe modelo, parâmetros do provedor nem ferramentas.
 
 ## Ferramentas (catálogo fechado do servidor)
 
@@ -48,8 +48,9 @@ Corpo: `{ "error": "<mensagem em português>", "code": "<código>" }`. Os códig
 | 400 | `bad_request` | JSON ou campos inválidos |
 | 401 | `unauthorized` | código de acesso ausente, incorreto, vencido ou revogado |
 | 405 | `bad_request` | método diferente de POST |
-| 413 | `prompt_too_large` | corpo acima do limite |
+| 413 | `prompt_too_large` | corpo acima do limite, ou conversa acumulada acima do teto (nenhuma nova chamada ao provedor) |
 | 429 | `rate_limited` | mais de 30 requisições por minuto do mesmo IP (conferido antes do código de acesso); traz `retry-after` |
+| 429 | `daily_limit` | mais de 100 pedidos no dia (UTC) com o mesmo código de acesso; `retry-after` até 00h UTC; o provedor não é chamado |
 | 500 | `internal_error` | o verificador de conformidade falhou; nada é liberado |
 | 502 | `refused` | texto reprovado duas vezes; `reason: { unknownNumbers, flaggedTerms }` traz só contagens |
 | 502 | `tool_limit`, `invalid_tool_call` | o provedor pediu consultas demais ou uma ferramenta fora do catálogo |
@@ -77,6 +78,10 @@ Em qualquer erro, nenhum texto de LLM é devolvido; o relatório do motor não d
 ## Acesso
 
 `lib/acesso.js`. Vale o código geral (`ARGOS_ACCESS_CODE`) ou um código de cliente (tabela `acessos`, migração 002: só o SHA-256 fica no banco, com validade e revogação). Fora de produção (`VERCEL_ENV` diferente de `production`) e sem código geral, a rota fica aberta (desenvolvimento e testes). Em produção ela **falha fechada**: sem código geral e sem nenhum código de cliente ativo responde 503 `not_configured`; havendo código de cliente ativo, ele é aceito e qualquer outro valor dá 401. A conferência de código de cliente no banco tem prazo de cerca de 500 ms: se o banco falhar ou demorar, a rota responde 503 `unavailable` (falha fechada). O uso por cliente é contado por dia em `acessos_uso`, com o mesmo prazo; se passar dele, a chamada só deixa de ser contada. A identificação da chamada (`acessoRef`: `geral`, `acesso:<id>` ou `aberto`) vai ao log e ao `query_log`; o código nunca.
+
+## Teto diário por código
+
+100 pedidos por dia UTC (zera às 21h de Brasília) para cada código: o geral é um só balde para todos que o usam, e cada código de cliente tem o seu. Conta todo pedido autenticado, inclusive os recusados. Vale o maior entre o contador do banco (`acessos_uso`) e o da memória da instância; sem o banco, cada instância conta só o que ela recebeu. A rota aberta de desenvolvimento não tem teto.
 
 ## Limite de taxa
 
