@@ -86,7 +86,8 @@ test('laboratório: "Registrar com prova" manda o spec lido ao POST de regra, co
   assert.match(f, /'x-argos-code': U\.getCode\(\)/);
   assert.match(f, /CFGW\.previsoes \|\| '\/api\/previsoes'/);
   for (const estado of ["phase: 'busy'", "phase: 'auth'", "phase: 'ok'", "phase: 'err'"]) assert.ok(f.includes(estado), estado);
-  assert.match(f, /r\.status === 401 \|\| r\.status === 503/);
+  assert.match(f, /if \(r\.status === 401\) \{ put\(\{ phase: 'auth'/, 'só o 401 pede o código');
+  assert.doesNotMatch(f, /r\.status === 401 \|\| r\.status === 503/);
   assert.match(f, /Código de acesso necessário/);
   assert.match(f, /r\.status === 400/);
   assert.match(f, /Sem rede/);

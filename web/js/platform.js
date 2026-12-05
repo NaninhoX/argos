@@ -204,8 +204,10 @@
     const en = U.entry(sym, tf);
     const motivo = !en.liveError ? 'sem resposta da Binance' : en.liveIncomplete ? 'o histórico recente da Binance veio incompleto' : 'a Binance não respondeu';
     const kept = en.source === 'live' && en.via !== 'base' && en.liveError ? (en.liveIncomplete ? 'veio incompleta' : 'falhou') : ''; // ao vivo anterior mantido
-    return { d: en.d, source: en.via === 'base' ? 'database' : en.source, fallback: en.source === 'live' ? '' : motivo, kept };
+    return { d: en.d, source: fonteDe(en), fallback: en.source === 'live' ? '' : motivo, kept };
   }
+  // Fonte dos candles de uma série: quando vêm da base (via 'base'), a tela diz base, não ao vivo.
+  const fonteDe = (en) => (en.via === 'base' ? 'database' : en.source);
   const sourceName = (source) => (source === 'live' ? 'Binance Spot ao vivo' : source === 'database' ? 'base de candles da Stratum (Binance Spot)' : 'snapshot versionado');
   const seriesLine = (sym, tf, d, source) => PAIR(sym) + ' ' + TF_LABEL[tf] + ' · ' + fmtInt(d.n) + ' candles até ' + fmtDay(d.t[d.n - 1]) + ' · ' + sourceName(source);
 
@@ -220,7 +222,7 @@
     const sym = pressed('sbAsset') || 'BTCUSDT', tf = pressed('sbTf') || '4h';
     if (!window.ARGOS_SNAPSHOT || !window.ARGOS_SNAPSHOT.series[sym + '_' + tf]) { need(sym, tf).then(sbDataLine, () => {}); return; }
     const en = U.entry(sym, tf);
-    el.textContent = 'Candles: ' + seriesLine(sym, tf, en.d, en.source) + '. O ao vivo é carregado ao executar; sem resposta da Binance, o teste usa o snapshot.';
+    el.textContent = 'Candles: ' + seriesLine(sym, tf, en.d, fonteDe(en)) + '. O ao vivo é carregado ao executar; sem resposta da Binance, o teste usa o snapshot.';
   }
   function sbCount() {
     const el = $('sbCount'), n = $('sbCode').value.length, max = PR ? PR.MAX_SCRIPT_CHARS : 20000;
@@ -256,7 +258,7 @@
 
   async function sbRun() {
     if (!SB.spec || SB.running) return;
-    const sym = pressed('sbAsset'), tf = pressed('sbTf'), cfg = sbCfgRead(), spec = SB.spec, name = SB.name, out = $('sbOut');
+    const sym = pressed('sbAsset'), tf = pressed('sbTf'), cfg = sbCfgRead(), spec = SB.spec, name = SB.name, code = $('sbCode').value, out = $('sbOut'); // o código é o da regra testada: a caixa segue editável
     SB.running = true; $('sbRun').disabled = true; $('sbRun').textContent = 'Testando…';
     $('sbResults').hidden = false; out.setAttribute('aria-busy', 'true'); out.innerHTML = loadingHTML('Carregando os candles de ' + PAIR(sym) + ' ' + TF_LABEL[tf] + '…');
     try {
@@ -272,7 +274,7 @@
       const t = Reg.record(spec, name, sym, tf, cfg, s, null); // o Sandbox testa a janela inteira
       if (!t) { out.innerHTML = stateHTML('err', 'Registro da sessão cheio', 'O registro chegou a ' + REG_MAX + ' variações. Zerar o registro libera novos testes.'); return; }
       s.q = t.q; s.family = t.family; s.verdict = t.verdict;
-      SB.last = { t, s, spec, name, sym, tf, cfg, d: res.d, calib: res.calib, reg: res.tech.regime.regime, ms: res.ms, source: ser.source, fallback: ser.fallback, kept: ser.kept, code: $('sbCode').value };
+      SB.last = { t, s, spec, name, sym, tf, cfg, d: res.d, calib: res.calib, reg: res.tech.regime.regime, ms: res.ms, source: ser.source, fallback: ser.fallback, kept: ser.kept, code };
       sbRender(); sbLog(); sbDataLine();
       emitResult('sandbox', out);
       if (typeof out.scrollIntoView === 'function') out.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
@@ -325,11 +327,9 @@
       try { j = await r.json(); } catch (e) { j = null; }
     } catch (e) { put({ phase: 'err', msg: 'Sem rede: não foi possível falar com o servidor. Verifique a conexão e tente de novo.' }); return; }
     if ((r.status === 200 || r.status === 201) && j && typeof j.hash === 'string' && /^[0-9a-f]{64}$/i.test(j.hash)) { put({ phase: 'ok', res: j }); return; }
-    if (r.status === 401 || r.status === 503) {
-      const code = j && j.error && j.error.code ? String(j.error.code) : '';
-      if (r.status === 503 && code === 'banco_ausente') { put({ phase: 'err', msg: 'Registro indisponível neste ambiente: banco não configurado.' }); return; }
-      put({ phase: 'auth', msg: hadCode ? 'Código de acesso necessário (o código digitado não foi aceito). Digite de novo:' : 'Código de acesso necessário para registrar. Digite o código:' }); return;
-    }
+    if (r.status === 503 && j && j.error && j.error.code === 'banco_ausente') { put({ phase: 'err', msg: 'Registro indisponível neste ambiente: banco não configurado.' }); return; }
+    // só o 401 é código recusado: 503 é problema do servidor (dados, conferência do código) e cai na mensagem de erro
+    if (r.status === 401) { put({ phase: 'auth', msg: hadCode ? 'Código de acesso necessário (o código digitado não foi aceito). Digite de novo:' : 'Código de acesso necessário para registrar. Digite o código:' }); return; }
     if (r.status === 400) { put({ phase: 'err', msg: (j && j.error && typeof j.error.message === 'string' && j.error.message.slice(0, 240)) || 'O servidor recusou esta regra (requisição inválida).' }); return; }
     put({ phase: 'err', msg: 'Não foi possível registrar agora (erro ' + r.status + '). Tente de novo em instantes.' });
   }
@@ -584,7 +584,7 @@
   }
 
   // ================================================================ Calibração
-  const C = { sym: 'BTCUSDT', tf: '4h', chart: null, s1: null, s2: null, shown: false };
+  const C = { sym: 'BTCUSDT', tf: '4h', chart: null, s1: null, s2: null, shown: false, seq: 0, drawn: null };
   // As cores do gráfico vêm do tema (js/tema.js). Sem o tema, ficam as do tema escuro.
   function paintCalChart() {
     if (!C.chart) return;
@@ -628,6 +628,7 @@
     const A = U.analysisFor(C.sym, C.tf, DEF, null), c = A.calib, d = A.d;
     const en = U.entry(C.sym, C.tf);
     $('cSrc').textContent = PAIR(C.sym) + ' ' + TF_LABEL[C.tf] + ' · ' + fmtInt(d.n) + ' candles (' + fmtDay(d.t[0]) + ' → ' + fmtDay(d.t[d.n - 1]) + ') · Binance Spot' + (en.via === 'base' ? ' (base Stratum)' : en.source === 'live' ? ' ao vivo' : '') + ' · regra padrão ' + U.cfgText(DEF);
+    C.drawn = { sym: C.sym, tf: C.tf, line: $('cSrc').textContent };
     if (!(c.n >= 30)) { $('cStats').innerHTML = '<div class="card status-card"><div class="l">Previsões</div><div class="v">' + c.n + '</div><div class="pv-note">Menos de 30 previsões fora da amostra: calibração não medida.</div></div>'; return; }
     const last = c.rolling.length ? c.rolling[c.rolling.length - 1] : null;
     const bssK = c.bss > 0.01 ? 'good' : c.bss >= -0.01 ? 'ok' : 'bad', eceK = c.ece < 0.03 ? 'good' : c.ece < 0.06 ? 'ok' : 'bad';
@@ -662,10 +663,22 @@
     $('cHist').innerHTML = '<table class="hist-table"><thead><tr><th>Semana até</th><th>Brier 90d</th><th>Referência 90d</th><th>Brier histórico</th><th>Previsões 90d</th><th>Leitura</th></tr></thead><tbody>' + (hist || '<tr><td colspan="6">Sem semanas suficientes.</td></tr>') + '</tbody></table>';
     emitResult('calibration', $('dash-calibration'));
   }
+  // Espera a série escolhida e só desenha se nenhum pedido mais novo chegou (`latest` repete o teste em desenho adiado).
+  function cShow(draw) {
+    const n = ++C.seq, sym = C.sym, tf = C.tf, latest = () => n === C.seq;
+    need(sym, tf).then(() => { if (latest()) draw(latest); }, () => { if (latest()) cLoadFailed(sym, tf); });
+  }
+  // Série que não carregou: a escolha volta à que está desenhada, com o aviso na linha da fonte.
+  function cLoadFailed(sym, tf) {
+    const d = C.drawn;
+    if (d) { C.sym = d.sym; C.tf = d.tf; setPressed('cAsset', d.sym); setPressed('cTf', d.tf); }
+    if ($('cSrc')) $('cSrc').textContent = 'Não foi possível carregar os candles de ' + PAIR(sym) + ' ' + TF_LABEL[tf] + '. Escolha a série de novo para tentar.' + (d ? ' Os números na tela são de: ' + d.line : '');
+  }
   function cInit() {
     if (!$('cAsset')) return;
-    bindSeg('cAsset', (v) => { C.sym = v; need(C.sym, C.tf).then(() => { cRender(); cFresh(); }); });
-    bindSeg('cTf', (v) => { C.tf = v; need(C.sym, C.tf).then(() => { cRender(); cFresh(); }); });
+    const draw = () => { cRender(); cFresh(); };
+    bindSeg('cAsset', (v) => { C.sym = v; cShow(draw); });
+    bindSeg('cTf', (v) => { C.tf = v; cShow(draw); });
   }
 
   // ================================================================ Telas em construção (FEATURES)
@@ -701,7 +714,7 @@
   // ================================================================ navegação
   const shown = {};
   function onTab(screen) {
-    if (screen === 'calibration') { if (!shown.cal) { shown.cal = true; } need(C.sym, C.tf).then(() => later(cRender)); cFresh(); }
+    if (screen === 'calibration') { if (!shown.cal) { shown.cal = true; } cShow((latest) => later(() => { if (latest()) cRender(); })); cFresh(); }
     if (screen === 'query') qFillSetups();
   }
   window.ArgosPlatform = { onTab, cRender, readPine: PR ? PR.readPine : null };

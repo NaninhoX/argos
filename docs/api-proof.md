@@ -71,7 +71,7 @@ Respostas:
 }
 ```
 
-- `400 requisicao_invalida`, `401 nao_autorizado`, `405 metodo_nao_permitido`, `503 banco_ausente` (sem `DATABASE_URL`), `503 dados_indisponiveis`, `503 not_configured` (produção sem código de acesso ou banco indisponível na checagem de acesso) e `500 erro_interno`. Erros no formato `{ "error": { "code", "message" } }`.
+- `400 requisicao_invalida`, `401 nao_autorizado`, `405 metodo_nao_permitido`, `503 banco_ausente` (sem `DATABASE_URL`), `503 dados_indisponiveis`, `503 not_configured` (produção sem código de acesso), `503 indisponivel` (banco fora ou lento ao conferir um código de cliente) e `500 erro_interno`. Erros no formato `{ "error": { "code", "message" } }`.
 
 ### 2.1 Regra do usuário (Laboratório): `tipo: "regra"`
 

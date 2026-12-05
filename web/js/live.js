@@ -37,6 +37,7 @@
     sym: 'BTCUSDT', tf: '4h', cfg: { mode: 'atr', tgt: 2, stp: 1, hold: 12 }, show: { ma: true, bb: true, vol: true },
     selected: null, A: null, series: {}, tab: 'engine', samp: null, dl: null,
     win: null, // janela em dias (null = série inteira); só entra pela URL
+    next: null, loadFail: '', // troca de série à espera do arquivo, e aviso da que não carregou (ver switchTo)
     urlOn: false, // a URL só é reescrita depois que ela já trazia a pergunta ou que a pessoa mexeu na análise
     regimeSel: 'ALL', // recorte do banco de setups: 'ALL' | 'CURRENT' | código do regime; mantido ao recalcular
     regs: {}, // registros de veredito pedidos ao servidor, por pergunta (ver regKey)
@@ -350,6 +351,7 @@
     else { live = false; html = '<b>Dados reais</b> · Binance Spot · snapshot até ' + fmtDate(last) + (!fail ? ' · conectando à Binance…' : en.liveIncomplete ? ' · ' + fail + '; mostrando o snapshot' : ' · sem conexão com a Binance agora'); }
     if (live) el.classList.add('live'); else el.classList.remove('live');
     const box = $('lvSrcText');
+    if (state.loadFail) html += ' · <b>' + esc(state.loadFail) + '</b>';
     if (box.innerHTML !== html) box.innerHTML = html; // sem mudança, a região aria-live não é reescrita
   }
 
@@ -1242,11 +1244,17 @@
     rate_limited: 'Muitas chamadas seguidas ou limite de uso atingido. Tente de novo em alguns minutos.',
     daily_limit: 'Teto diário deste código de acesso atingido (100 pedidos por dia). O contador zera às 21h de Brasília (00h UTC). O relatório do motor segue disponível na outra aba.',
     refused: 'O pedido foi recusado. O relatório do motor segue disponível na outra aba.', empty_completion: 'O Argos AI não produziu texto. Tente de novo.',
-    prompt_too_large: 'Dados grandes demais para uma chamada.', data_unavailable: 'O servidor não conseguiu carregar os dados do motor agora. Nenhum texto foi gerado; tente de novo em instantes.', tool_limit: 'O Argos AI pediu consultas demais ao motor. Tente de novo.', invalid_tool_call: 'O provedor de IA pediu uma consulta inválida. Tente de novo.', upstream_error: 'Falha temporária de conexão. O texto parcial foi mantido; tente de novo.', cancelled: 'Interrompido.',
+    prompt_too_large: 'Dados grandes demais para uma chamada.', data_unavailable: 'O servidor não conseguiu carregar os dados do motor agora. Nenhum texto foi gerado; tente de novo em instantes.', tool_limit: 'O Argos AI pediu consultas demais ao motor. Tente de novo.', invalid_tool_call: 'O provedor de IA pediu uma consulta inválida. Tente de novo.', upstream_error: 'Falha temporária de conexão ou do provedor de IA. Nenhum texto foi gerado; tente de novo em instantes.', cancelled: 'Interrompido.',
     unauthorized: 'Código de acesso ausente ou incorreto.', insufficient_balance: AI_NAO_LIBERADO,
     not_configured: AI_NAO_LIBERADO, bad_request: 'O Argos AI está indisponível agora. Tente de novo mais tarde.',
-    provider_auth: AI_NAO_LIBERADO
+    provider_auth: AI_NAO_LIBERADO,
+    unavailable: 'Não foi possível conferir o código de acesso agora. Nenhum texto foi gerado; tente de novo em instantes.',
+    timeout: 'O Argos AI passou do prazo deste pedido. Nenhum texto foi gerado; tente de novo.',
+    internal_error: 'A verificação do texto falhou no servidor e o texto não foi liberado. Tente de novo em instantes.'
   };
+  // Texto parcial só é citado quando chegou à tela (conexão que cai no meio); código desconhecido cai na falha de conexão.
+  const AI_ERR_PARTIAL = 'Falha temporária de conexão. O texto parcial foi mantido; tente de novo.';
+  const aiErrText = (code, partial) => { const m = AI_ERR[code] || AI_ERR.upstream_error; return partial && m === AI_ERR.upstream_error ? AI_ERR_PARTIAL : m; };
 
   // ------------------------------------ Argos AI via servidor próprio (deploy Vercel)
   // O navegador diz o recorte (ativo, tempo gráfico, regra de saída) e o prompt; o SERVIDOR executa as ferramentas sobre o
@@ -1343,7 +1351,7 @@
       code = (e && e.code) || 'upstream_error';
       if (e && e.text) state.ai.text = e.text;
       state.ai.running = false;
-      if (code !== 'cancelled') { console.warn('[argos-ai] falha:', code); logAi(AI_ERR[code] || AI_ERR.upstream_error, '!'); } else logAi('Interrompido a pedido.', '■');
+      if (code !== 'cancelled') { console.warn('[argos-ai] falha:', code); logAi(aiErrText(code, state.ai.text), '!'); } else logAi('Interrompido a pedido.', '■');
     } finally {
       state.ai.running = false; $('lvAskAi').disabled = false; $('lvStopAi').hidden = true;
       if (state.tab === 'ai') { if (state.ai.text) renderAiReport(true); else selectTab('ai'); }
@@ -1502,8 +1510,25 @@
     await renderPipeline(A, animate || (asked && !!MOT()));
   }
   function setPressed(groupId, v) { document.querySelectorAll('#' + groupId + ' button').forEach((b) => b.setAttribute('aria-pressed', b.getAttribute('data-v') === v)); }
+  // Cada troca ganha um número antes do primeiro await: o arquivo que chega atrasado não passa por cima do último clique.
+  let switchSeq = 0;
+  // clique em um eixo só: o outro vem da troca ainda à espera, se houver
+  function pickAsset(sym) { return switchTo(sym, (state.next || state).tf); }
+  function pickTf(tf) { return switchTo((state.next || state).sym, tf); }
+  // false: nada foi trocado (a série não carregou, ou outro clique chegou enquanto ela carregava)
   async function switchTo(sym, tf, sel) {
-    if (window.ArgosCarga) await window.ArgosCarga.serie(sym, tf); // séries de candles carregam sob demanda (js/carregador.js)
+    const n = ++switchSeq;
+    state.next = { sym, tf }; state.loadFail = '';
+    try {
+      if (window.ArgosCarga) await window.ArgosCarga.serie(sym, tf); // séries de candles carregam sob demanda (js/carregador.js)
+    } catch (e) {
+      if (n !== switchSeq) return false;
+      state.next = null; state.loadFail = 'Não foi possível carregar os candles de ' + PAIR(sym) + ' ' + TF_LABEL[tf] + '. Escolha a série de novo para tentar.';
+      renderSource();
+      return false;
+    }
+    if (n !== switchSeq) return false;
+    state.next = null;
     state.urlOn = true;
     state.sym = sym; state.tf = tf; setPressed('lvAsset', sym); setPressed('lvTf', tf);
     // Série que ainda não veio ao vivo: espera os candles novos (até LIVE_WAIT_MS) com a análise anterior esmaecida, em vez de
@@ -1525,7 +1550,7 @@
   async function openCase(sym, tf, setupId) {
     const def = { mode: 'atr', tgt: 2, stp: 1, hold: 12 };
     if (JSON.stringify(state.cfg) !== JSON.stringify(def)) { state.cfg = def; $('lvMode').value = 'atr'; $('lvTgt').value = 2; $('lvStp').value = 1; $('lvHold').value = 12; readCfg(); }
-    await switchTo(sym, tf, setupId);
+    if ((await switchTo(sym, tf, setupId)) === false) return;
     if (window.ArgosPaineis) window.ArgosPaineis.abrir('detalhe'); // o detalhe mora numa aba (ao-vivo-terminal.js)
     const el = document.querySelector('#lvDetail'); if (el) setTimeout(() => el.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' }), 80);
   }
@@ -1665,8 +1690,8 @@
 
   // ------------------------------------------------------------- init
   function bind() {
-    document.querySelectorAll('#lvAsset button').forEach((b) => b.addEventListener('click', () => switchTo(b.getAttribute('data-v'), state.tf)));
-    document.querySelectorAll('#lvTf button').forEach((b) => b.addEventListener('click', () => switchTo(state.sym, b.getAttribute('data-v'))));
+    document.querySelectorAll('#lvAsset button').forEach((b) => b.addEventListener('click', () => pickAsset(b.getAttribute('data-v'))));
+    document.querySelectorAll('#lvTf button').forEach((b) => b.addEventListener('click', () => pickTf(b.getAttribute('data-v'))));
     $('lvMa').addEventListener('change', (e) => { state.show.ma = e.target.checked; applyVisibility(); renderLegend(null); });
     $('lvBb').addEventListener('change', (e) => { state.show.bb = e.target.checked; applyVisibility(); });
     $('lvVol').addEventListener('change', (e) => { state.show.vol = e.target.checked; applyVisibility(); });
