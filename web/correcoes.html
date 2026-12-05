@@ -119,15 +119,31 @@
     <a href="#diario">Diário de Bordo</a>
   </nav>
 
-  <ul class="facts" aria-label="Situação em 23/11/2026">
-    <li><b>argos-engine 1.3.0</b><span>versão do motor em produção</span></li>
-    <li><b>898</b><span>testes automatizados verdes</span></li>
+  <p class="h2-note">Situação em 05/12/2026.</p>
+  <ul class="facts" aria-label="Situação em 05/12/2026">
+    <li><b>argos-engine 1.4.0</b><span>versão do motor em produção</span></li>
+    <li><b>1.107</b><span>testes automatizados verdes</span></li>
     <li><b>desde 15/10/2026</b><span>previsões gravadas antes do resultado</span></li>
-    <li><b>4 correções</b><span>registradas nesta página</span></li>
+    <li><b>5 correções</b><span>registradas nesta página</span></li>
   </ul>
 
   <h2 id="correcoes">Log de Correções</h2>
   <p class="h2-note">Da mais recente para a mais antiga. "Em correção" quer dizer que o problema foi achado e ainda não está resolvido.</p>
+
+  <article class="fix feita">
+    <div class="fix-head">
+      <h3>Janelas diferentes contavam como um teste só</h3>
+      <span class="meta"><time datetime="2026-12-05">05/12/2026</time> · <span class="estado">Corrigida</span></span>
+    </div>
+    <dl class="kv">
+      <dt>O que dizíamos</dt>
+      <dd>Que cada variação testada na sessão entra na conta do ajuste de p.</dd>
+      <dt>O que vimos</dt>
+      <dd>A mesma regra consultada em outra janela de dados não aumentava a contagem. Para quem experimentava várias janelas, o p ajustado saía menor do que deveria.</dd>
+      <dt>O que muda</dt>
+      <dd>Cada janela passa a contar como uma variação, e o registro mostra a janela de cada uma. O p ajustado de uma sessão pode subir. Registros antigos, sem a janela gravada, aparecem como janela inteira.</dd>
+    </dl>
+  </article>
 
   <article class="fix aberta">
     <div class="fix-head">
@@ -195,6 +211,9 @@
   <p class="h2-note">O que entrou em produção, da entrega mais recente para a mais antiga.</p>
 
   <ol class="log">
+    <li><time datetime="2026-12-05">05/12/2026</time><strong>Travas e limites</strong><p>As conferências automáticas de número e de texto do Argos AI ficam mais rigorosas. A consulta ao motor passa a ter limite de chamadas seguidas por endereço. Quando a busca de candles recentes vem incompleta, a série não encolhe, e a tela informa.</p></li>
+    <li><time datetime="2026-12-04">04/12/2026</time><strong>Motor 1.4.0: custo ao lado do veredito</strong><p>Cada setup passa a mostrar a expectância em R e o retorno médio depois da taxa de negociação, em três níveis, cada um com a fonte. O veredito continua sem custo; spread, deslizamento e impostos ficam de fora.</p></li>
+    <li><time datetime="2026-12-04">04/12/2026</time><strong>Regra própria com prova</strong><p>O Laboratório passa a oferecer o registro com prova de uma regra montada nele. Exige código de acesso.</p></li>
     <li><time datetime="2026-11-23">23/11/2026</time><strong>Página inicial redesenhada</strong><p>Nova hierarquia, movimento mais contido e o verificador de texto do navegador alinhado às regras do servidor. Os números do estudo de referência não mudam.</p></li>
     <li><time datetime="2026-11-19">19/11/2026</time><strong>Termômetro: desfecho de previsões antigas</strong><p>Quando o registro de uma série chega tarde e é recusado, o desfecho das previsões que já estavam gravadas continua sendo apurado. Antes, uma previsão podia ficar sem desfecho por dias.</p></li>
     <li><time datetime="2026-11-18">18/11/2026</time><strong>Motor 1.3.0</strong><p>Sete setups de indicadores populares entram no motor, em funções próprias. Os resultados das análises que já existiam ficam iguais: conferido por hash nas 9 séries.</p></li>
