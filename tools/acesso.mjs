@@ -19,11 +19,28 @@ export function novoCodigo(bytes = randomBytes(26)) {
   return 'arg_' + Array.from(bytes, (b) => ALFABETO[b % ALFABETO.length]).join('');
 }
 
-/** Argumentos "--chave valor" em objeto. */
+const OPCOES = { criar: ['rotulo', 'dias'], listar: [], revogar: ['id'], uso: ['dias'] };
+
+/**
+ * Argumentos "comando --chave valor" em objeto. Tudo o que não for entendido é recusado: um "--dias=7" ou "--dia 7"
+ * ignorado em silêncio criava um código sem validade.
+ */
 export function lerArgs(argv) {
   const out = { _: [] };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i].startsWith('--')) { out[argv[i].slice(2)] = argv[i + 1]; i++; } else out._.push(argv[i]);
+    const a = argv[i];
+    if (!a.startsWith('-')) { out._.push(a); continue; }
+    if (!a.startsWith('--') || a.includes('=')) throw new Error(`opção em formato não aceito: ${a}. Use "--chave valor"`);
+    const valor = argv[i + 1];
+    if (valor === undefined || valor.startsWith('--')) throw new Error(`${a} precisa de um valor`);
+    out[a.slice(2)] = valor;
+    i++;
+  }
+  const [cmd, ...sobra] = out._;
+  if (Object.hasOwn(OPCOES, cmd)) {
+    const estranha = Object.keys(out).find((k) => k !== '_' && !OPCOES[cmd].includes(k));
+    if (estranha !== undefined) throw new Error(`opção desconhecida em "${cmd}": --${estranha}`);
+    if (sobra.length) throw new Error(`argumento solto: ${sobra[0]}. Rótulo com espaço vai entre aspas`);
   }
   return out;
 }
@@ -65,6 +82,7 @@ export async function executar(db, argv, opts = {}) {
   }
   if (cmd === 'uso') {
     const dias = a.dias === undefined ? 30 : Number(a.dias);
+    if (!(Number.isInteger(dias) && dias > 0)) throw new Error('--dias deve ser um número inteiro positivo');
     const desde = new Date(now - dias * 86_400_000).toISOString().slice(0, 10);
     const r = await db.query("select u.acesso_ref, coalesce(a.rotulo, case when u.acesso_ref = 'geral' then 'código geral' else u.acesso_ref end) as quem, u.rota, sum(u.chamadas)::int as chamadas from acessos_uso u left join acessos a on u.acesso_ref = 'acesso:' || a.id where u.dia >= $1::date group by 1, 2, 3 order by 4 desc", [desde]);
     if (!r.rows.length) return `Nenhuma chamada registrada desde ${desde}.`;

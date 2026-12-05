@@ -138,3 +138,20 @@ test('acesso: tabela acessos ainda inexistente (42P01) não é banco fora: vale 
   assert.equal((await autorizar({ code: 'errado', env, db: semTabela })).status, 401);
   assert.equal((await autorizar({ code: 'x', env: PROD, db: semTabela })).code, 'not_configured');
 });
+
+test('acesso: argumento errado não vira código sem validade', async () => {
+  const antes = (await db.query('select count(*)::int as n from acessos')).rows[0].n;
+  for (const [argv, motivo] of [
+    [['criar', '--rotulo', 'X', '--dias=7'], /formato não aceito/],
+    [['criar', '--rotulo', 'X', '--dias'], /precisa de um valor/],
+    [['criar', '--dias', '--rotulo', 'X'], /precisa de um valor/],
+    [['criar', '--rotulo', 'X', '--dia', '7'], /opção desconhecida/],
+    [['criar', '--rotulo', 'X', '-dias', '7'], /formato não aceito/],
+    [['criar', '--rotulo', 'Fundo', 'X'], /argumento solto/],
+    [['criar', '--rotulo', 'X', '--dias', ''], /inteiro positivo/],
+    [['uso', '--dias', 'sete'], /inteiro positivo/]
+  ]) {
+    await assert.rejects(executar(db, argv, { now: T0 }), motivo, argv.join(' '));
+  }
+  assert.equal((await db.query('select count(*)::int as n from acessos')).rows[0].n, antes, 'nada foi gravado');
+});

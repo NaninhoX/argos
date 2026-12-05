@@ -1,6 +1,7 @@
 // Servidor local de desenvolvimento: serve web/ e executa as funções de api/ com a mesma interface
 // (req.query, req.body, res.status().json()) que a Vercel oferece. Não é usado em produção.
 // Uso: npm run dev  [PORT=3000]
+// Escuta só na própria máquina: com o .env carregado e sem código de acesso, a rede local gastaria a chave do provedor.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,17 +10,17 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildWeb } from './build-web.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-buildWeb(); // motor e dados do navegador sempre em dia com engine/ e data/
 const webDir = path.join(root, 'web');
 const apiDir = path.join(root, 'api');
-const port = Number(process.env.PORT || 3000);
+export const HOST = '127.0.0.1';
 // Os cabeçalhos de segurança de produção (vercel.json, regra "/(.*)") valem também aqui: a política de conteúdo se testa local.
 const SECURITY = Object.fromEntries(((JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8')).headers || []).find((h) => h.source === '/(.*)') || { headers: [] }).headers.map((h) => [h.key, h.value]));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
 // .env local (fora do Git): CHAVE=valor por linha
-const envFile = path.join(root, '.env');
-if (fs.existsSync(envFile)) {
+function carregarEnv() {
+  const envFile = path.join(root, '.env');
+  if (!fs.existsSync(envFile)) return;
   for (const line of fs.readFileSync(envFile, 'utf8').split(/\r?\n/)) {
     const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line);
     if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
@@ -65,4 +66,14 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(port, () => console.log(`Argos local em http://localhost:${port}  (web/ + api/)`));
+export function escutar(porta, aoSubir) {
+  return server.listen(porta, HOST, aoSubir);
+}
+
+// Só ao rodar este arquivo: quem importa (os testes) não gera o web/ nem carrega o .env.
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  carregarEnv();
+  buildWeb(); // motor e dados do navegador sempre em dia com engine/ e data/
+  const port = Number(process.env.PORT || 3000);
+  escutar(port, () => console.log(`Argos local em http://localhost:${port}  (web/ + api/)`));
+}
