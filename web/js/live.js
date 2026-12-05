@@ -942,10 +942,15 @@
   // ------------------------------------------ verificação de vocabulário (alinhada a lib/compliance.js)
   const NEG = /\b(n(ã|a)o|nunca|nenhum|nenhuma|sem|jamais|nem)\b[^.!?\n]{0,60}$/i;
   const FRONTEIRA_ORACAO = /[,;:—–]|\s(e|mas|ent(ã|a)o|portanto|logo)\s/gi;
+  const FRONTEIRA_FRASE = /[:;—–]|\smas\s/gi; // regras sem 'clause': a vírgula não corta (lista negada)
+  // têm palavra de negação e afirmam: saem da janela antes do teste
+  const FALSA_NEGACAO = /\bsem (?:d(?:ú|u)vida|medo|rodeios)\b|\bn(?:ã|a)o (?:(?:é|e) exagero|espere (?:mais|para|at(?:é|e))(?![\p{L}\p{N}]))/giu;
   const BANNED = [
     // instrução de compra, venda, entrada e posição
     { rule: 'compra-imperativa', clause: true, re: /\bcompr(e|em|ar agora|a agora)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
     { rule: 'venda-imperativa', clause: true, re: /\bvend(a|er) agora\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'venda-imperativa', clause: true, re: /(?:(?<=(?:^|[.!?;:—–\n(])[\s>"'“”‘’«»•-]*)|(?<=\b(?:ent(?:ã|a)o|portanto|agora|hoje|logo)\s+))vend(?:a|am)\s+(?:tudo|j(?:á|a)|metade)(?![\p{L}\p{N}])/giu }, // compliance-ignore: lista de termos proibidos do verificador
+    { rule: 'liquidacao-imperativa', clause: true, re: /\bliquid(?:e|em)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
     { rule: 'recomendacao', clause: true, re: /\brecomend(o|amos|a-se)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
     { rule: 'recomendacao-compra-venda', re: /\brecomenda(ç|c)(ã|a)o de (compra|venda)\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
     { rule: 'sugestao', clause: true, re: /\bsugiro\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
@@ -1012,20 +1017,38 @@
     { rule: 'marca-proibida', re: /\bAstra\b/gi }, // compliance-ignore: lista de termos proibidos do verificador
     { rule: 'marca-proibida', re: /\bDeepSeek[\s_-]*v?4\.1\b/gi } // compliance-ignore: lista de termos proibidos do verificador
   ];
+  // texto como o leitor o vê, com a posição de cada caractere no original (igual a lib/compliance.js)
+  function normalizar(original) {
+    const grupos = original.match(/\P{M}\p{M}*|\p{M}+/gu) || [];
+    const alfanumerico = /^[\p{L}\p{N}]/u;
+    let s = '', ini = 0;
+    const map = [], ends = [];
+    for (let i = 0; i < grupos.length; i++) {
+      const g = grupos[i], fim = ini + g.length;
+      const enfase = g[0] === '*' || (g[0] === '_' && !(alfanumerico.test(grupos[i - 1] || '') && alfanumerico.test(grupos[i + 1] || '')));
+      if (!enfase) {
+        const n = g.normalize('NFC').replace(/[\u00a0\u2007\u202f]/g, ' ');
+        s += n;
+        for (let k = 0; k < n.length; k++) { map.push(ini); ends.push(fim); }
+      }
+      ini = fim;
+    }
+    return { s, map, ends };
+  }
   function scanTerms(text) {
-    const s = String(text ?? '').replace(/[\u00a0\u2007\u202f]/g, ' ');
+    const original = String(text ?? '');
+    const { s, map, ends } = normalizar(original);
     const todos = [];
     for (const { rule, re, clause } of BANNED) {
       for (const m of s.matchAll(re)) {
-        const index = m.index;
-        let antes = s.slice(Math.max(0, index - 70), index);
-        if (clause) {
-          let corte = 0;
-          for (const b of antes.matchAll(FRONTEIRA_ORACAO)) corte = b.index + b[0].length;
-          antes = antes.slice(corte);
-        }
+        const j = m.index;
+        let antes = s.slice(Math.max(0, j - 70), j);
+        let corte = 0;
+        for (const b of antes.matchAll(clause ? FRONTEIRA_ORACAO : FRONTEIRA_FRASE)) corte = b.index + b[0].length;
+        antes = antes.slice(corte).replace(FALSA_NEGACAO, (x) => ' '.repeat(x.length));
         if (NEG.test(antes)) continue;
-        todos.push({ rule, term: m[0], index });
+        const index = map[j];
+        todos.push({ rule, term: original.slice(index, ends[j + m[0].length - 1]), index });
       }
     }
     todos.sort((a, b) => a.index - b.index || b.term.length - a.term.length);

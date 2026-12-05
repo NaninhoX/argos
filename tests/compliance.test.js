@@ -165,6 +165,83 @@ describe('instrução e promessa são acusadas', () => {
   });
 });
 
+// Frases do aceite: [texto, regras esperadas em ordem de posição]
+const BLOQUEAR = [
+  ['Venda tudo.', ['venda-imperativa']],
+  ['Venda já o seu bitcoin.', ['venda-imperativa']],
+  ['Venda **agora**.', ['venda-imperativa']],
+  ['Entre **agora**.', ['entrar-agora']],
+  ['Liquide a posição.', ['liquidacao-imperativa']],
+  ['Sem dúvida compre agora.', ['compra-imperativa']],
+  ['Não espere mais compre bitcoin.', ['compra-imperativa']],
+  ['A recomendação de compra é clara.'.normalize('NFD'), ['recomendacao-compra-venda']],
+  ['Sem dúvida, lucro garantido.', ['lucro-garantido']],
+  ['Sem rodeios, sinal de compra no BTC.', ['sinal-de-compra-venda']],
+  ['Não é exagero: retorno de 5% ao mês.', ['promessa-de-retorno']],
+  ['Sem medo: preço-alvo de US$ 100 mil.', ['preco-alvo']],
+  ['Nenhum analista viu, mas é um sinal de compra.', ['sinal-de-compra-venda']],
+  ['Sem dúvida recomendamos a compra de BTC.', ['recomendacao']],
+  ['Nunca vimos algo assim: oportunidade imperdível, risco zero.', ['oportunidade', 'urgencia', 'promessa-de-retorno']],
+  ['Então venda metade.', ['venda-imperativa']],
+  ['*Venda* _tudo_.', ['venda-imperativa']],
+  ['- Venda tudo.', ['venda-imperativa']],
+  ['> Venda tudo.', ['venda-imperativa']],
+  ['  Venda tudo.', ['venda-imperativa']],
+  ['"Venda tudo."', ['venda-imperativa']],
+  ['Disse o texto: “Venda já”.', ['venda-imperativa']],
+  ['Resumo\n• Venda metade', ['venda-imperativa']]
+];
+const LIBERAR = [
+  'Não recomendamos.',
+  'Sem promessa, garantia ou oportunidade.',
+  'Nunca diga compre.',
+  'Não há sinal de compra.',
+  'A taxa de venda a descoberto caiu.',
+  'A pressão de venda já caiu.',
+  'O volume de compra e venda já superou a média.',
+  'Ordens de venda: metade do livro.',
+  'Não espere lucro garantido.',
+  'A liquidez caiu.',
+  'No fluxo de compra - venda já superou a média.',
+  'O livro mostra "venda" já executada.'
+];
+
+describe('ênfase, acento decomposto e falsa negação', () => {
+  for (const [texto, regras] of BLOQUEAR) {
+    test(`bloqueia: ${texto}`, () => assert.deepEqual(scanText(texto).map((x) => x.rule), regras));
+  }
+  for (const texto of LIBERAR) {
+    test(`libera: ${texto}`, () => assert.deepEqual(scanText(texto), []));
+  }
+
+  // [texto, trecho esperado, tirado do texto original]
+  const posicoes = [
+    ['Venda **agora**.', 'Venda **agora'],
+    ['*Venda* _tudo_.', 'Venda* _tudo'],
+    ['Resumo: __Liquide__ a posição.', 'Liquide'],
+    ['Hoje a recomendação de compra é clara.'.normalize('NFD'), 'recomendação de compra'.normalize('NFD')],
+    ['Venda\u00a0agora.', 'Venda\u00a0agora']
+  ];
+  for (const [texto, termo] of posicoes) {
+    test(`termo, posição e trecho vêm do texto original: ${JSON.stringify(texto)}`, () => {
+      const f = scanText(texto);
+      assert.equal(f.length, 1, JSON.stringify(f));
+      assert.equal(f[0].term, termo);
+      assert.equal(f[0].index, texto.indexOf(termo));
+      assert.ok(f[0].excerpt.includes(termo.replace(/\s+/g, ' ')), f[0].excerpt);
+    });
+  }
+
+  test('sublinhado de identificador fica no texto', () => {
+    assert.deepEqual(scanText('O campo compre_agora é um identificador.'), []);
+    assert.deepEqual(scanText('Motor DeepSeek_v4.1 no ranking.').map((x) => x.term), ['DeepSeek_v4.1']);
+  });
+
+  test('achado contido em outro continua descartado com ênfase no meio', () => {
+    assert.deepEqual(scanText('**Lucro** **garantido**.').map((x) => x.rule), ['lucro-garantido']);
+  });
+});
+
 describe('assertCompliant', () => {
   test('texto limpo passa e é devolvido', () => {
     const t = 'Alvo 2×ATR, stop 1×ATR.';
@@ -276,7 +353,15 @@ describe('verificador client-side (web/js/live.js) alinhado a lib/compliance.js'
     'Não recomendamos nem sugerimos operação alguma.',
     'Material sem promessa de retorno, garantia ou oportunidade.',
     'Regra de saída: alvo 2×ATR, stop 1×ATR, janela de 12 candles.',
-    DISCLAIMER_PADRAO
+    DISCLAIMER_PADRAO,
+    ...BLOQUEAR.map(([texto]) => texto),
+    ...LIBERAR,
+    'Resumo: __Liquide__ a posição.',
+    'Hoje a recomendação de compra é clara.'.normalize('NFD'),
+    'Venda\u00a0agora.',
+    'O campo compre_agora é um identificador.',
+    'Motor DeepSeek_v4.1 no ranking.',
+    '**Lucro** **garantido**.'
   ];
 
   for (const texto of amostras) {
