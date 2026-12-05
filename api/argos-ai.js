@@ -4,7 +4,7 @@ import { scanText, withDisclaimer } from '../lib/compliance.js';
 import { resolveDb } from '../lib/db.js';
 import { observa } from '../lib/observa.js';
 import { insertToolAudit } from '../lib/repo/audit.js';
-import { registrarConsulta } from '../lib/query-log.js';
+import { registrarConsulta, LIMITE_GRAVACAO_MS } from '../lib/query-log.js';
 
 // Uma requisição é a conversa inteira: até 6 rodadas de ferramentas mais 2 tentativas de texto no provedor, cada
 // chamada com limite de 90 s. O mesmo valor está em vercel.json; mude os dois juntos.
@@ -66,11 +66,17 @@ export function dbAudit(env, resolve = resolveDb, { ip = null } = {}) {
       return;
     }
     if (event.type !== 'tool_call') return;
+    // mesmo prazo do query_log: o handler espera cada auditoria antes de seguir com a conversa
+    let timer;
     try {
-      const db = await resolve(env);
-      const { symbol, timeframe } = event.context || {};
-      await insertToolAudit(db, { at: event.at, session_id: event.requestId, tool: event.name, args: { ...event.arguments, symbol, timeframe }, result_hash: event.resultHash, model: event.model, latency_ms: event.latencyMs });
-    } catch { /* a auditoria em log (acima) continua valendo */ }
+      const gravar = (async () => {
+        const db = await resolve(env);
+        const { symbol, timeframe } = event.context || {};
+        await insertToolAudit(db, { at: event.at, session_id: event.requestId, tool: event.name, args: { ...event.arguments, symbol, timeframe }, result_hash: event.resultHash, model: event.model, latency_ms: event.latencyMs });
+      })();
+      gravar.catch(() => {}); // falha depois do prazo não vira rejeição solta
+      await Promise.race([gravar, new Promise((ok) => { timer = setTimeout(ok, LIMITE_GRAVACAO_MS); })]);
+    } catch { /* a auditoria em log (acima) continua valendo */ } finally { clearTimeout(timer); }
   };
 }
 
