@@ -1537,9 +1537,9 @@
     if (lf) {
       if (state.A) staleOn();
       await lf.first;
-      if (state.sym !== sym || state.tf !== tf) return; // outra troca chegou durante a espera: é ela quem roda
+      if (state.sym !== sym || state.tf !== tf) return false; // outra troca chegou durante a espera: é ela quem roda
     }
-    const w = settle(); if (w !== true && !(await w)) return; // outra troca chegou durante a pintura: é ela quem roda
+    const w = settle(); if (w !== true && !(await w)) return false; // outra troca chegou durante a pintura: é ela quem roda
     const drawn = drawnSource(sym, tf);
     if (lf) afterLive(lf, sym, tf, drawn);
     try { await run(false, false, sel); } catch (e) { staleOff(); throw e; }
