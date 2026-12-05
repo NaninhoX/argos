@@ -67,6 +67,22 @@
     return (s ? s[1] : 'BTCUSDT') + '_' + (t ? t[1] : '4h');
   }
 
+  /** Aviso de falha na tela da plataforma, com o botão que recarrega a página. Recarregar é decisão da pessoa: nunca sozinho. */
+  function avisarFalha() {
+    var caixa = doc.createElement('div');
+    caixa.className = 'carga-falha';
+    caixa.setAttribute('role', 'alert');
+    var texto = doc.createElement('p');
+    texto.textContent = 'A plataforma não carregou por completo. Confira a conexão e recarregue a página.';
+    var botao = doc.createElement('button');
+    botao.type = 'button';
+    botao.textContent = 'Recarregar a página';
+    botao.addEventListener('click', function () { root.location.reload(); });
+    caixa.appendChild(texto);
+    caixa.appendChild(botao);
+    (doc.getElementById('page-dashboard') || doc.body).appendChild(caixa);
+  }
+
   var plataformaPronta = null;
   function plataforma() {
     if (plataformaPronta) return plataformaPronta;
@@ -80,7 +96,9 @@
       var depois = root.requestIdleCallback || function (f) { return setTimeout(f, 1500); };
       depois(function () { resto.forEach(function (k) { script(SERIES[k]).catch(function () { /* a série é pedida de novo quando for usada */ }); }); });
     });
-    plataformaPronta.catch(function () { plataformaPronta = null; }); // falha de rede: o próximo clique tenta de novo
+    // Falha de rede: pedir de novo só o arquivo que faltou não recompõe a plataforma, porque os scripts seguintes já
+    // rodaram sem ele (async=false não os segura). A Promise fica rejeitada, o aviso aparece uma vez e só recarregar resolve.
+    plataformaPronta.catch(avisarFalha);
     return plataformaPronta;
   }
 

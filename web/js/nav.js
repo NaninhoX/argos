@@ -48,7 +48,7 @@
     if (!window.ArgosCarga) { fn(); return; }
     window.ArgosCarga.plataforma().then(fn, function () {
       var t = document.getElementById('lvSrcText');
-      if (t) t.textContent = 'Não foi possível carregar a plataforma. Confira a conexão e toque em Plataforma de novo.';
+      if (t) t.textContent = 'Não foi possível carregar a plataforma. Confira a conexão e recarregue a página.';
     });
   }
   function afterTab(screen) { comPlataforma(function () { afterTabNow(screen); }); }

@@ -4,10 +4,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as engine from '../engine/index.js';
 import { snapshotSeries } from '../lib/data/series.js';
+import { parseSpec } from '../lib/regra-laboratorio.js';
 import { readPine, describeSpec, MAX_SCRIPT_CHARS, SUPPORTED_PATTERNS, PINE_EXAMPLES } from '../lib/pine-reader.js';
 
 const RSI = (extra = '') => `//@version=5\nindicator("x")\nr = ta.rsi(close, 14)\n${extra}`;
-const accepted = (code) => { const r = readPine(code); assert.equal(r.ok, true, r.ok ? '' : `recusou: ${r.reason} ${JSON.stringify(r.unsupported)}`); return r; };
+const registravel = (spec) => assert.deepEqual(parseSpec(spec), { value: spec }, `o registro recusa o spec lido: ${JSON.stringify(spec)}`);
+const accepted = (code) => { const r = readPine(code); assert.equal(r.ok, true, r.ok ? '' : `recusou: ${r.reason} ${JSON.stringify(r.unsupported)}`); registravel(r.spec); return r; };
 const refused = (code) => {
   const r = readPine(code);
   assert.equal(r.ok, false, r.ok ? `aceitou: ${JSON.stringify(r.spec)}` : '');
@@ -422,6 +424,7 @@ test('mutação aleatória de scripts válidos nunca lança e sempre devolve o f
     assert.equal(typeof r.ok, 'boolean');
     if (r.ok) {
       accepted_++;
+      registravel(r.spec);
       assert.ok(engine.SPEC_TYPES[r.spec.type], 'tipo de spec desconhecido');
       assert.ok(Array.isArray(r.understood) && Array.isArray(r.ignored));
     } else {
@@ -538,4 +541,68 @@ test('expressão que o leitor não entende vira recusa com a linha, não erro', 
 test('volume e outras séries fora do fechamento recusam o script inteiro, sem testar só a parte entendida', () => {
   const r = refused('//@version=5\nindicator("x")\nalertcondition(ta.crossover(close, ta.sma(close, 50)) and volume > ta.sma(volume, 20))');
   assert.match(r.unsupported.join(' '), /volume/);
+});
+
+// ------------------------------------------------------------------ mesma regra do registro com prova
+
+const ALERTA = (corpo) => `//@version=5\nindicator("x")\n${corpo}`;
+
+test('o que o registro recusa, o leitor recusa já na leitura, com o motivo', () => {
+  const casos = [
+    ['//@version=5\nstrategy("x")\nif ta.crossover(ta.ema(close, 21), ta.ema(close, 9))\n    strategy.entry("L", strategy.long)', /período menor cruza para cima a de período maior.*a de 21 acima da de 9/],
+    [ALERTA('alertcondition(ta.crossover(ta.sma(close, 200), ta.sma(close, 50)))'), /a de 200 acima da de 50/],
+    [ALERTA('l = ta.ema(close, 26) - ta.ema(close, 12)\ns = ta.ema(l, 9)\nalertcondition(ta.crossover(l, s))'), /período rápido do MACD precisa ser menor.*rápido 26 e lento 12/],
+    [ALERTA('[m, s, h] = ta.macd(close, 12, 12, 9)\nalertcondition(ta.crossover(h, 0))'), /período rápido do MACD precisa ser menor.*rápido 12 e lento 12/],
+    [ALERTA('alertcondition(ta.crossover(ta.rsi(close, 1), 30))'), /período do RSI é 1.*2 ou mais/],
+    [ALERTA('alertcondition(ta.rsi(close, 1) < 30)'), /período do RSI é 1/],
+    [ALERTA('alertcondition(ta.crossover(close, ta.sma(close, 1)))'), /período da média é 1/],
+    [ALERTA('alertcondition(ta.crossover(close, ta.highest(high, 1)[1]))'), /período da máxima é 1/],
+    [ALERTA('[b, u, l] = ta.bb(close, 1, 2)\nalertcondition(ta.crossunder(close, l))'), /período da Bollinger é 1/],
+    [ALERTA('[b, u, l] = ta.bb(close, 20, 0.05)\nalertcondition(ta.crossunder(close, l))'), /multiplicador da Bollinger é 0[.,]05.*0,1/]
+  ];
+  for (const [code, motivo] of casos) assert.match(refused(code).reason, motivo, code);
+});
+
+test('nos limites do registro o leitor continua aceitando', () => {
+  assert.deepEqual(specOf(ALERTA('[m, s, h] = ta.macd(close, 1, 2, 1)\nalertcondition(ta.crossover(m, s))')), { type: 'macd_cross_up', fast: 1, slow: 2, signal: 1 });
+  assert.deepEqual(specOf(ALERTA('alertcondition(ta.crossover(ta.ema(close, 1), ta.ema(close, 2)))')), { type: 'ma_cross_up', kind: 'ema', fast: 1, slow: 2 });
+  assert.deepEqual(specOf(ALERTA('alertcondition(ta.crossover(ta.rsi(close, 2), 30))')), { type: 'rsi_cross_up', len: 2, level: 30 });
+  assert.deepEqual(specOf(ALERTA('[b, u, l] = ta.bb(close, 2, 0.1)\nalertcondition(ta.crossunder(close, l))')), { type: 'bb_lower', len: 2, mult: 0.1 });
+});
+
+test('varredura de parâmetros: todo spec aceito pelo leitor passa em parseSpec, e o leitor não recusa a mais', () => {
+  const P = [0, 1, 2, 3, 9, 26, 400, 401];
+  const NIVEL = [0, 0.5, 30, 99.5, 100];
+  const MULT = [0, 0.05, 0.1, 2, 10, 10.5];
+  const casos = [];
+  const add = (corpo, spec) => casos.push([ALERTA(corpo), spec]);
+  for (const len of P) {
+    for (const level of NIVEL) {
+      add(`alertcondition(ta.crossover(ta.rsi(close, ${len}), ${level}))`, { type: 'rsi_cross_up', len, level });
+      add(`alertcondition(ta.crossunder(ta.rsi(close, ${len}), ${level}))`, { type: 'rsi_below', len, level });
+    }
+    for (const kind of ['sma', 'ema']) add(`alertcondition(ta.crossover(close, ta.${kind}(close, ${len})))`, { type: 'price_cross_ma_up', kind, len });
+    for (const mult of MULT) add(`[b, u, l] = ta.bb(close, ${len}, ${mult})\nalertcondition(ta.crossunder(close, l))`, { type: 'bb_lower', len, mult });
+    add(`alertcondition(ta.crossover(close, ta.highest(high, ${len})[1]))`, { type: 'breakout', len });
+  }
+  for (const fast of P) {
+    for (const slow of P) {
+      for (const kind of ['sma', 'ema']) add(`alertcondition(ta.crossover(ta.${kind}(close, ${fast}), ta.${kind}(close, ${slow})))`, { type: 'ma_cross_up', kind, fast, slow });
+      for (const signal of [1, 9]) {
+        add(`[m, s, h] = ta.macd(close, ${fast}, ${slow}, ${signal})\nalertcondition(ta.crossover(m, s))`, { type: 'macd_cross_up', fast, slow, signal });
+        add(`l = ta.ema(close, ${fast}) - ta.ema(close, ${slow})\nalertcondition(ta.crossover(l, ta.ema(l, ${signal})))`, { type: 'macd_cross_up', fast, slow, signal });
+      }
+    }
+  }
+  // limites que são só do leitor, mais estreitos que os do registro: período até 400, nível do RSI dentro de 0 a 100, multiplicador até 10
+  const noLeitor = (s) => [s.len, s.fast, s.slow, s.signal].every((p) => p === undefined || (p >= 1 && p <= 400)) &&
+    (s.level === undefined || (s.level > 0 && s.level < 100)) && (s.mult === undefined || (s.mult > 0 && s.mult <= 10));
+  let aceitos = 0;
+  for (const [code, spec] of casos) {
+    const r = readPine(code);
+    if (r.ok) registravel(r.spec);
+    assert.equal(r.ok, !parseSpec(spec).error && noLeitor(spec), `${JSON.stringify(spec)}: ${r.ok ? 'aceito' : r.reason}`);
+    if (r.ok) { aceitos++; assert.deepEqual(r.spec, spec); }
+  }
+  assert.ok(aceitos > 100, 'a varredura quase não aceitou nada: ' + aceitos);
 });
