@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import vm from 'node:vm';
+import { browserPineReaderSource } from '../tools/build-web.mjs';
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'web');
 const read = (...p) => readFileSync(join(WEB, ...p), 'utf8');
@@ -15,7 +16,7 @@ function carregar() {
   const c = {};
   c.window = c; c.globalThis = c;
   vm.createContext(c);
-  vm.runInContext(read('js', 'pine-reader.js'), c);
+  vm.runInContext(browserPineReaderSource(), c); // o mesmo texto que o build grava em web/js/pine-reader.js, sem depender de o build ter rodado antes
   vm.runInContext(read('js', 'laboratorio.js'), c);
   return { L: c.ArgosLaboratorio, P: c.ArgosPineReader };
 }
