@@ -10,6 +10,9 @@ import { snapshotSeries } from '../lib/data/series.js';
 import { DISCLAIMER_PADRAO, scanText } from '../lib/compliance.js';
 import { createTestDb } from '../lib/db.js';
 import { migrate } from '../tools/migrate.mjs';
+import { insertPrevisao } from '../lib/repo/previsoes.js';
+import { insertDesfecho } from '../lib/repo/desfechos.js';
+import { handleTermometroStatus } from '../lib/handlers/termometro-status.js';
 import apiMcp from '../api/mcp.js';
 
 const offline = async (s, tf) => ({ d: snapshotSeries(s, tf), source: 'snapshot' });
@@ -176,14 +179,14 @@ test('mcp: método desconhecido é -32601 (200 na era 2025, 404 na 2026-07-28)',
 
 // -------------------------------------------------------------------------------------------------------- ferramentas
 
-test('mcp: tools/list tem exatamente as três ferramentas, todas só de leitura, sem recomendação nem execução', async () => {
+test('mcp: tools/list tem exatamente as quatro ferramentas, todas só de leitura, sem recomendação nem execução', async () => {
   const r = await rpc('tools/list');
   assert.equal(r.status, 200);
   const { tools, ttlMs, cacheScope, resultType } = r.body.result;
   assert.equal(resultType, 'complete');
   assert.ok(ttlMs > 0);
   assert.equal(cacheScope, 'private');
-  assert.deepEqual(tools.map((t) => t.name), ['consultar_analise', 'listar_setups', 'consultar_prova']);
+  assert.deepEqual(tools.map((t) => t.name), ['consultar_analise', 'listar_setups', 'consultar_prova', 'consultar_placar']);
   assert.deepEqual(TOOL_NAMES, tools.map((t) => t.name));
   for (const t of tools) {
     assert.equal(t.annotations.readOnlyHint, true, t.name);
@@ -280,6 +283,62 @@ test('mcp: consultar_prova por id e por hash devolve o mesmo de /api/proof; inex
   assert.equal(dois.body.result.isError, true, 'exatamente um entre id e hash');
   const vazio = await call('consultar_prova', {}, { deps });
   assert.equal(vazio.body.result.isError, true);
+});
+
+test('mcp: consultar_placar traz só contagens e a calibração do motor, igual ao placar do dono, sem alertas nem limiares', async () => {
+  await shared.exec('drop schema public cascade; create schema public;');
+  await migrate(shared, { log: () => {} });
+  const deps = { db: shared };
+  const vazio = (await call('consultar_placar', {}, { deps })).body.result;
+  assert.equal(vazio.isError, false);
+  assert.equal(vazio.structuredContent.totais.registradas, 0);
+  assert.equal(vazio.structuredContent.totais.primeiroRegistro, null);
+  assert.equal(vazio.structuredContent.calibracao.veredito, 'insuficiente');
+
+  const HEX = (k) => k.toString(16).padStart(64, '0');
+  const ids = [];
+  for (let k = 1; k <= 3; k++) {
+    const t = new Date(T0 + k * 3600_000);
+    const r = await insertPrevisao(shared, {
+      setup_id: 'RSI_OVERSOLD', symbol: k === 3 ? 'ETHUSDT' : 'BTCUSDT', timeframe: '1h', params: { k }, prob: 0.25, base_rate: 0.25, n: 30, n_eff: 25,
+      verdict: 'SEM_EDGE', bar_time: t, data_cut: t, emitted_at: t, origin: 'termometro', origin_ref: 'x:' + k, engine_version: 'argos-engine 1.4.0', payload: { k }, hash: HEX(k)
+    });
+    ids.push(r.id);
+  }
+  await insertDesfecho(shared, { previsao_id: ids[0], outcome: 'WIN', ret: 0.02, bars: 5, bar_time: new Date(T0), resolved_at: new Date(T0 + 9 * 3600_000) });
+
+  const out = (await call('consultar_placar', {}, { deps })).body.result;
+  assert.equal(out.isError, false);
+  const c = out.structuredContent;
+  assert.deepEqual([c.totais.registradas, c.totais.resolvidas, c.totais.emAberto], [3, 1, 2]);
+  assert.deepEqual(c.totais.desfechos, { WIN: 1 });
+  assert.equal(c.totais.primeiroRegistro, new Date(T0 + 3600_000).toISOString());
+  assert.equal(c.totais.ultimoRegistro, undefined, 'estado de atraso do registro fica só no painel do dono');
+  assert.deepEqual(c.series.map((s) => [s.symbol, s.timeframe, s.registradas, s.resolvidas]), [['BTCUSDT', '1h', 2, 1], ['ETHUSDT', '1h', 1, 0]]);
+  assert.equal(c.calibracao.n, 1);
+  assert.equal(c.calibracao.veredito, 'insuficiente');
+  assert.equal(c.disclaimer, DISCLAIMER_PADRAO);
+  assert.deepEqual(Object.keys(c).sort(), ['calibracao', 'disclaimer', 'engine', 'nota', 'series', 'totais']);
+  assert.deepEqual(scanText(c.nota), []);
+
+  // mesmos números do placar do dono
+  const dono = await handleTermometroStatus({ env: { ARGOS_ACCESS_CODE: 'k' }, code: 'k', deps: { db: shared, now: T0 + 4 * 3600_000 } });
+  assert.equal(dono.body.totals.registered, c.totais.registradas);
+  assert.equal(dono.body.calibration.n, c.calibracao.n);
+
+  // sem banco configurado: erro da ferramenta, não do transporte
+  const semBanco = (await call('consultar_placar', {}, { env: ENV })).body.result;
+  assert.equal(semBanco.isError, true);
+  assert.equal(semBanco.structuredContent.erro.code, 'banco_ausente');
+  // argumento desconhecido é recusado, e falha do banco vira erro genérico sem texto do driver
+  const extra = (await call('consultar_placar', { foo: 1 }, { deps })).body.result;
+  assert.equal(extra.isError, true);
+  assert.equal(extra.structuredContent.erro.code, 'entrada_invalida');
+  const quebrado = (await call('consultar_placar', {}, { deps: { db: { query: async () => { throw new Error('segredo-do-driver'); } } } })).body.result;
+  assert.equal(quebrado.isError, true);
+  assert.equal(quebrado.structuredContent.erro.code, 'erro_interno');
+  assert.doesNotMatch(JSON.stringify(quebrado), /segredo-do-driver/);
+  assert.equal(TOOLS.find((t) => t.name === 'consultar_placar').inputSchema.additionalProperties, false);
 });
 
 // --------------------------------------------------------------------------------------------- adaptador da Vercel

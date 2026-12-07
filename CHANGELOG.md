@@ -8,6 +8,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 Nenhuma mudança na lógica estatística nas entradas desta seção. O motor está na versão 1.4.0 (seção abaixo), aditiva.
 
+### Adicionado (evidência, 06/12/2026)
+- MCP: quarta ferramenta só de leitura, `consultar_placar`: contagens do registro prospectivo do Termômetro e a calibração interna do motor, sem alertas nem limiares. A leitura vira `lerPlacar` em `lib/handlers/termometro-status.js`, usada também pelo painel do dono, sem mudar o que ele devolve. Contrato em `docs/api-mcp.md`; testes em `tests/mcp.test.js`. O motor não muda.
+
 ### Alterado (sprint da demonstração, rodada 2, 05/12/2026)
 - Argos AI: teto de 100 pedidos por código e por dia UTC (429 `daily_limit`), corpo de até 40 mil caracteres e teto de 120 mil para a conversa antes de cada chamada ao provedor. Contrato em `docs/api-argos-ai.md`; testes em `tests/argos-ai-teto.test.js`.
 - `tools/acesso.mjs` recusa argumento mal escrito (antes podia criar código sem validade) e o servidor local escuta só em `127.0.0.1`.

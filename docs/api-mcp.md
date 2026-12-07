@@ -6,13 +6,14 @@ nem preço.** Só entra quem tem código de acesso.
 
 ## O que é e o que não é
 
-- Três ferramentas, todas só de leitura (`readOnlyHint: true`), que repassam a saída de handlers que já existem:
+- Quatro ferramentas, todas só de leitura (`readOnlyHint: true`), que repassam a saída de handlers que já existem:
 
 | Ferramenta | Entrada | Devolve | Fonte |
 |---|---|---|---|
 | `consultar_analise` | `symbol`, `timeframe`, opcionais `mode`, `tgt`, `stp`, `hold`, `windowDays` | o mesmo JSON de `/api/analyze` (sem `ms` e `cacheHit`, que não vêm do motor) | `lib/handlers/analyze.js` |
 | `listar_setups` | o mesmo recorte | por setup: veredito, N, N efetivo, taxa de acerto, IC 95%, taxa-base, p bicaudal, q (Benjamini-Hochberg), walk-forward; mais `resultHash` e `data.hash` | o mesmo resumo, campo a campo |
 | `consultar_prova` | `id` (UUID) **ou** `hash` (SHA-256) | o mesmo JSON de `/api/proof?id=` ou `?hash=`: texto canônico, `hashOk`, caminho de Merkle, raiz do dia, manifesto, recibo OTS e desfecho | `lib/handlers/proof.js` |
+| `consultar_placar` | nenhuma | contagens do registro prospectivo do Termômetro (registradas, resolvidas, em aberto, desfechos, data do primeiro registro, por série) e a calibração interna do motor (N, ECE, BSS, Brier, veredito contra o acaso). Sem alertas, limiares nem estado de ingestão: isso fica no painel do dono. Não é desempenho nem projeção | `lib/handlers/termometro-status.js` (`lerPlacar`, a mesma leitura do painel `/saude`) |
 
 - O cliente (e o LLM do cliente) não calcula nada: todo número vem do motor `argos-engine`, sem conta, arredondamento nem
   conversão no servidor MCP. Proporções vêm entre 0 e 1 (0,523 = 52,3%). `tests/mcp.test.js` confere que todo número das
