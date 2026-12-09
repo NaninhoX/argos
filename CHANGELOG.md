@@ -8,6 +8,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 Nenhuma mudança na lógica estatística nas entradas desta seção. O motor está na versão 1.4.0 (seção abaixo), aditiva.
 
+### Corrigido (revisão de 05/12, rodada seguinte, 09/12/2026)
+- `POST /api/previsoes` (10 por minuto) e `/api/mcp` (30 por minuto) passam a ter limite por código de acesso, conferido depois da autenticação: resposta 429 `limite_de_taxa` com `retry-after`. Um código vazado não polui mais o registro append-only. Testes em `tests/limite-rotas-fechadas.test.js`.
+- Cron de candles: a ingestão para aos 35 s e cada pedido à Binance tem 4 s; série que não coube sai `skipped` (resposta 207), e o Termômetro, o log e a resposta sempre saem. Testes em `tests/ingest-candles.test.js` e `tests/cron-tf.test.js`.
+- Fechamento do dia: raiz e caminhos de Merkle montados numa passada só (`merkleProofs`, O(n log n)), idênticos byte a byte aos de antes; 1.000 folhas caem de cerca de 8 s para menos de 0,1 s. Testes em `tests/merkle-caminhos.test.js`.
+- `/api/candles` com `since` lê em ordem crescente e pagina (`truncated`, `nextSince`); o navegador pagina e recusa a cauda da base que não emenda no snapshot, em vez de colar com buraco (efeito a partir de 29/01/2027 no 1h). Testes em `tests/candles-handler.test.js`, `tests/db-candles.test.js` e `tests/live-cauda-paginada.test.js`.
+- `tools/migrate.mjs --if-configured` não migra em build de preview ou development da Vercel (`VERCEL_ENV`). Teste em `tests/db-migrate.test.js`.
+
 ### Adicionado (evidência, 06/12/2026)
 - MCP: quarta ferramenta só de leitura, `consultar_placar`: contagens do registro prospectivo do Termômetro e a calibração interna do motor, sem alertas nem limiares. A leitura vira `lerPlacar` em `lib/handlers/termometro-status.js`, usada também pelo painel do dono, sem mudar o que ele devolve. Contrato em `docs/api-mcp.md`; testes em `tests/mcp.test.js`. O motor não muda.
 
