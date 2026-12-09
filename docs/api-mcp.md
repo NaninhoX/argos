@@ -100,7 +100,9 @@ Era 2026-07-28: os mesmos corpos, mais `-H "MCP-Protocol-Version: 2026-07-28" -H
 
 ## Limites conhecidos
 
-- Sem limite de chamadas próprio: a rota é fechada e cada código de cliente tem uso contado por dia. Antes de abrir para
-  qualquer cliente externo, decidir limite (como o do Argos AI) junto com o parecer.
+- Limite de 30 chamadas por minuto por código de acesso (chave `mcp:<ref>`, conferida depois da autenticação; o código
+  geral é um código só). Passou do limite: HTTP 429 com `retry-after` e erro JSON-RPC com `data.code: "limite_de_taxa"`.
+  Banco fora ou lento: o limite cai na memória da instância, nunca libera sem limite. Antes de abrir para qualquer
+  cliente externo, rever o valor junto com o parecer.
 - `consultar_analise` com `live` padrão completa a série com a Binance, como `/api/analyze`; a fonte usada sai em `data.source`.
 - A prova do dia inteiro (`?day=`) e o recibo binário `.ots` continuam só em `/api/proof`.

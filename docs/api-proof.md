@@ -71,7 +71,7 @@ Respostas:
 }
 ```
 
-- `400 requisicao_invalida`, `401 nao_autorizado`, `405 metodo_nao_permitido`, `503 banco_ausente` (sem `DATABASE_URL`), `503 dados_indisponiveis`, `503 not_configured` (produção sem código de acesso), `503 indisponivel` (banco fora ou lento ao conferir um código de cliente) e `500 erro_interno`. Erros no formato `{ "error": { "code", "message" } }`.
+- `400 requisicao_invalida`, `401 nao_autorizado`, `405 metodo_nao_permitido`, `503 banco_ausente` (sem `DATABASE_URL`), `503 dados_indisponiveis`, `503 not_configured` (produção sem código de acesso), `503 indisponivel` (banco fora ou lento ao conferir um código de cliente), `429 limite_de_taxa` (só no `POST`: mais de 10 gravações por minuto com o mesmo código de acesso, conferido depois da autenticação; resposta com `retry-after`; o código geral é um código só) e `500 erro_interno`. Erros no formato `{ "error": { "code", "message" } }`.
 
 ### 2.1 Regra do usuário (Laboratório): `tipo: "regra"`
 

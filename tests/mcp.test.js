@@ -28,7 +28,7 @@ const rpc = (method, params, over = {}) => handleMcp({
   headers: over.headers || LEGACY_H,
   body: { jsonrpc: '2.0', id: ++n, method, ...(params ? { params } : {}) },
   env: over.env || ENV,
-  deps: { loadSeries: offline, now: () => T0, ...(over.deps || {}) }
+  deps: { loadSeries: offline, now: () => T0, limite: { limit: 1e9, windowMs: 60_000 }, ...(over.deps || {}) }
 });
 const call = (name, args, over) => rpc('tools/call', { name, arguments: args }, over);
 
