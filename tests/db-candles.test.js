@@ -145,6 +145,10 @@ test('leitura de janela devolve o formato do motor { t, o, h, l, c, v, n, dt }',
   assert.deepEqual(ult.t, [25, 26, 27, 28, 29].map((i) => T0 + i * 3600));
   assert.deepEqual(ult.o, s.o.slice(25, 30));
 
+  // fromStart + limit: as PRIMEIRAS N barras da janela, em ordem crescente
+  const pri = await readCandles(db, { symbol: 'JANUSDT', timeframe: '1h', from: T0 + 10 * 3600, limit: 3, fromStart: true });
+  assert.deepEqual(pri.t, [10, 11, 12].map((i) => T0 + i * 3600));
+
   // intervalo diferente e janela vazia
   const h4 = await readCandles(db, { symbol: 'JANUSDT', timeframe: '4h' });
   assert.equal(h4.n, 5);

@@ -72,23 +72,41 @@
   }
   // Candles novos da base da Stratum (depois do corte do snapshot). Reserva quando a Binance não responde (celular, rede
   // bloqueada) e fonte do Query/Calibração: snapshot + estes candles é a mesma série que o servidor analisa.
-  async function fetchServerTail(sym, tf, since) {
+  // Pagina /api/candles (3000 por página, em ordem crescente a partir de `since`) até `truncated: false`. Devolve null (o mesmo
+  // da falha do servidor) se uma página falha, se o primeiro candle não é o seguinte ao fim do snapshot (buraco), se uma página
+  // não avança ou se o teto de páginas acaba antes do fim: colar uma cauda com buraco mudaria a série em silêncio.
+  async function paginarCauda(fetchPage, since, dt, maxPages) {
+    const all = [];
+    let cursor = since;
+    for (let p = 0; p < maxPages; p++) {
+      const j = await fetchPage(cursor);
+      if (!j || !Array.isArray(j.rows) || !j.rows.length) return null;
+      if (!all.length && j.rows[0][0] !== since + dt) return null; // buraco entre o snapshot e a base
+      for (const r of j.rows) all.push(r);
+      if (!j.truncated) return all;
+      if (!(j.nextSince > cursor)) return null;
+      cursor = j.nextSince;
+    }
+    return null; // teto de páginas antes do fim
+  }
+  async function fetchServerTail(sym, tf, since, dt) {
     if (!/^https?:$/.test(location.protocol)) return null;
-    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
-    try {
-      const r = await fetch('/api/candles?symbol=' + sym + '&tf=' + tf + '&since=' + since, { signal: ctl.signal });
-      clearTimeout(to);
-      if (!r.ok) return null;
-      const j = await r.json();
-      return Array.isArray(j.rows) && j.rows.length ? j.rows : null;
-    } catch (e) { clearTimeout(to); return null; }
+    const page = async (cursor) => {
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
+      try {
+        const r = await fetch('/api/candles?symbol=' + sym + '&tf=' + tf + '&since=' + cursor, { signal: ctl.signal });
+        clearTimeout(to);
+        return r.ok ? await r.json() : null;
+      } catch (e) { clearTimeout(to); return null; }
+    };
+    return paginarCauda(page, since, dt, 10);
   }
   const dbCache = {};
   async function dbSeries(sym, tf) { // snapshot + candles da base; null se a base não responde
     const k = key(sym, tf), c = dbCache[k];
     if (c && Date.now() - c.at < 5 * 60 * 1000) return c.v;
     const snapD = E.decodeSnapshot(SNAP.series[k]);
-    const rows = await fetchServerTail(sym, tf, snapD.t[snapD.n - 1]);
+    const rows = await fetchServerTail(sym, tf, snapD.t[snapD.n - 1], snapD.dt);
     if (!rows) return null;
     const v = { d: E.mergeSeries(snapD, rows, snapD.dt), source: 'database' };
     dbCache[k] = { at: Date.now(), v };

@@ -43,3 +43,42 @@ test('candles: valida os parâmetros e responde sem banco', async () => {
   assert.equal(broken.status, 503);
   assert.equal(JSON.stringify(broken.body).includes('boom'), false);
 });
+
+// Paginação: com `since` a leitura é crescente (as primeiras 3000); sem `since`, as mais novas, como antes.
+test('candles: mais de 3000 depois do since devolve as primeiras 3000, truncated e nextSince; a segunda página fecha', async () => {
+  const dbg = await createTestDb();
+  await migrate(dbg, { log: () => {} });
+  const N = 3100, t = Array.from({ length: N }, (_, i) => T0 + i * DT);
+  await upsertCandles(dbg, { symbol: 'ETHUSDT', timeframe: '1h', series: { t, o: t.map(() => 1), h: t.map(() => 2), l: t.map(() => 0.5), c: t.map(() => 1.5), v: t.map(() => 10), n: N, dt: DT } });
+  const c = (since) => handleCandles({ query: { symbol: 'ETHUSDT', tf: '1h', ...(since === undefined ? {} : { since: String(since) }) }, deps: { db: dbg, now: () => (T0 + (N + 20) * DT) * 1000 } });
+  try {
+    const p1 = await c(T0 - DT);
+    assert.equal(p1.body.rows.length, 3000);
+    assert.equal(p1.body.truncated, true);
+    assert.equal(p1.body.rows[0][0], T0);
+    assert.equal(p1.body.rows[2999][0], T0 + 2999 * DT);
+    assert.equal(p1.body.nextSince, T0 + 2999 * DT);
+    const p2 = await c(p1.body.nextSince);
+    assert.equal(p2.body.rows.length, 100);
+    assert.equal(p2.body.rows[0][0], T0 + 3000 * DT);
+    assert.equal(p2.body.truncated, false);
+    assert.equal('nextSince' in p2.body, false);
+    // sem since: as 3000 mais novas, como antes (campo truncated só informa false)
+    const sem = await c();
+    assert.equal(sem.body.rows.length, 3000);
+    assert.equal(sem.body.rows[0][0], T0 + 100 * DT);
+    assert.equal(sem.body.truncated, false);
+  } finally { await dbg.close(); }
+});
+
+test('candles: exatamente 3000 depois do since não é truncado', async () => {
+  const dbg = await createTestDb();
+  await migrate(dbg, { log: () => {} });
+  const N = 3000, t = Array.from({ length: N }, (_, i) => T0 + i * DT);
+  await upsertCandles(dbg, { symbol: 'SOLUSDT', timeframe: '1h', series: { t, o: t.map(() => 1), h: t.map(() => 2), l: t.map(() => 0.5), c: t.map(() => 1.5), v: t.map(() => 10), n: N, dt: DT } });
+  try {
+    const out = await handleCandles({ query: { symbol: 'SOLUSDT', tf: '1h', since: String(T0 - DT) }, deps: { db: dbg, now: () => (T0 + (N + 20) * DT) * 1000 } });
+    assert.equal(out.body.rows.length, 3000);
+    assert.equal(out.body.truncated, false);
+  } finally { await dbg.close(); }
+});
