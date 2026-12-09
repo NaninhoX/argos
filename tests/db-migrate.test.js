@@ -151,3 +151,20 @@ test('migrate.mjs --if-configured: sem DATABASE_URL, ou com banco em memória, s
   const bare = spawnSync(process.execPath, [script], { env: (() => { const e = { ...process.env }; delete e.DATABASE_URL; return e; })(), encoding: 'utf8' });
   assert.equal(bare.status, 1, 'sem a flag, a falta de DATABASE_URL continua sendo erro');
 });
+
+test('migrate.mjs --if-configured: build de preview ou development da Vercel não migra, mesmo com DATABASE_URL de verdade', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const script = fileURLToPath(new URL('../tools/migrate.mjs', import.meta.url));
+  // endereço inválido de propósito: se o script tentasse conectar, falharia com status 1
+  for (const vercelEnv of ['preview', 'development']) {
+    const env = { ...process.env, DATABASE_URL: 'postgres://ninguem:nada@127.0.0.1:1/nenhum', VERCEL_ENV: vercelEnv };
+    const r = spawnSync(process.execPath, [script, '--if-configured'], { env, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /migração pulada: build da Vercel em "/);
+  }
+  const prod = spawnSync(process.execPath, [script, '--if-configured'], {
+    env: { ...process.env, DATABASE_URL: 'postgres://ninguem:nada@127.0.0.1:1/nenhum', VERCEL_ENV: 'production' }, encoding: 'utf8', timeout: 30_000
+  });
+  assert.doesNotMatch(prod.stdout || '', /migração pulada/, 'produção segue tentando migrar');
+});

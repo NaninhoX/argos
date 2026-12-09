@@ -3,6 +3,7 @@
 // junto com o registro; se falhar, nada daquele arquivo fica no banco.
 // Uso: DATABASE_URL=postgres://... node tools/migrate.mjs
 // Com --if-configured (usado no build da Vercel): sem DATABASE_URL, ou com banco em memória, sai sem erro e sem fazer nada.
+// Também sai sem fazer nada quando VERCEL_ENV existe e não é "production" (preview e development não migram).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,6 +54,13 @@ async function main() {
   const connectionString = process.env.DATABASE_URL;
   if (process.argv.includes('--if-configured') && (!connectionString || connectionString.startsWith('pglite:'))) {
     console.log('migração pulada: DATABASE_URL ausente ou em memória.');
+    return;
+  }
+  // Build de preview na Vercel nunca migra: se DATABASE_URL também valer para Preview, seria o banco de produção
+  // alterado antes de revisão ou merge (achado 24 da revisão de 05/12/2026).
+  const vercelEnv = process.env.VERCEL_ENV;
+  if (process.argv.includes('--if-configured') && vercelEnv && vercelEnv !== 'production') {
+    console.log(`migração pulada: build da Vercel em "${vercelEnv}", só o de produção migra.`);
     return;
   }
   if (!connectionString) {
