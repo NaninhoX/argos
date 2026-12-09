@@ -62,3 +62,50 @@ test('ingestão: fonte fora do ar é relatada por série e não derruba o job', 
   assert.equal(r.seeded, snap.n); // a semente foi gravada antes da falha de rede
   await db.close();
 });
+
+test('ingestão com prazo: Binance que nunca responde, 9 séries não passam do prazo e as que sobram saem skipped', async () => {
+  const db = await createTestDb();
+  await migrate(db, { log: () => {} });
+  let t = 0; // relógio injetado: cada chamada à Binance pendurada gasta 4 s por host (2 hosts)
+  const clock = () => t;
+  const calls = [];
+  const hang = async (url, { signal }) => {
+    calls.push(url);
+    t += 4000;
+    signal.throwIfAborted?.();
+    throw new Error('tempo esgotado');
+  };
+  const symbols = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT'];
+  const timeframes = ['1h', '4h', '1d'];
+  const r = await ingestCandles(db, { symbols, timeframes, now: (last + 9 * DAY) * 1000, fetchImpl: hang, seed: () => [], deadline: 20_000, clock, timeoutMs: 4000 });
+  assert.equal(r.series.length, 9);
+  assert.ok(t <= 20_000 + 8000, 'não passa do prazo mais uma requisição'); // 4 séries x 2 hosts x 4 s = 32 s no máximo
+  assert.ok(r.skipped >= 5, 'as séries que sobraram saem skipped');
+  assert.equal(r.skipped, r.series.filter((x) => x.skipped).length);
+  assert.ok(r.series.filter((x) => x.skipped).every((x) => x.error === null));
+  assert.ok(calls.length <= 6); // a última série começada vai até o fim; nenhuma depois do prazo
+  await db.close();
+});
+
+test('ingestão com prazo: para entre páginas e marca a série skipped, sem erro', async () => {
+  const db = await createTestDb();
+  await migrate(db, { log: () => {} });
+  let t = 0;
+  const calls = [];
+  const r = await ingestCandles(db, { ...only, now: (last + 3000 * DAY) * 1000, fetchImpl: async (url) => { calls.push(url); t += 10_000; const s0 = Number(new URL(url).searchParams.get('startTime')); return { ok: true, json: async () => Array.from({ length: 1000 }, (_, i) => kline(s0 / 1000 + i * DAY, 100)) }; }, deadline: 5000, clock: () => t });
+  assert.equal(r.errors, 0);
+  assert.equal(r.skipped, 1);
+  assert.equal(r.series[0].skipped, true);
+  assert.equal(calls.length, 1);
+  await db.close();
+});
+
+test('ingestão sem prazo: caso normal igual (skipped 0, nenhuma série pulada)', async () => {
+  const db = await createTestDb();
+  await migrate(db, { log: () => {} });
+  const r = await ingestCandles(db, { ...only, now: (last + 4 * DAY) * 1000 - 5000, fetchImpl: source([]) });
+  assert.equal(r.skipped, 0);
+  assert.equal(r.fetched, 2);
+  assert.equal(r.series[0].skipped, false);
+  await db.close();
+});

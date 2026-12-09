@@ -73,3 +73,29 @@ test('whyNotFresh: limite opcional de atraso do registro (registro_tardio), sem 
   assert.equal(whyNotFresh({ d, source }, closeMs + 55 * 60_000, 30 * 60_000), 'registro_tardio');
   assert.equal(whyNotFresh({ d, source }, closeMs + 61 * 60_000, 30 * 60_000), 'serie_atrasada', 'a recusa por atraso de um candle continua a mesma');
 });
+
+test('cron de candles: ingestão com série pulada (prazo) dá 207, o Termômetro roda e o log sai', async () => {
+  const logs = [];
+  const ingest = async (_db, opts) => { ingest.last = opts; return { series: [{ symbol: 'BTCUSDT', timeframe: '1h', skipped: true }], fetched: 0, seeded: 0, errors: 0, skipped: 1 }; };
+  let termoRan = false;
+  const termometro = async (_db, opts) => { termoRan = true; return { series: [], registered: 0, resolved: 0, errors: 0, skipped: 0 }; };
+  const before = Date.now();
+  const r = await handleCronCandles({ authorization: auth, env, deps: deps({ ingest, termometro, log: (l) => logs.push(l) }) });
+  assert.equal(r.status, 207);
+  assert.equal(r.body.skipped, 1);
+  assert.ok(termoRan);
+  assert.equal(logs.length, 1);
+  assert.equal(JSON.parse(logs[0]).skipped, 1);
+  assert.equal(JSON.parse(logs[0]).status, 'parcial');
+  assert.ok(ingest.last.deadline > before && ingest.last.deadline <= Date.now() + 35_000); // t0 + 35 s, antes do prazo de 50 s do Termômetro
+  assert.equal(ingest.last.timeoutMs, 4000);
+});
+
+test('cron de candles: ingestão que lança erro não impede Termômetro, log nem resposta', async () => {
+  const logs = [];
+  let termoRan = false;
+  const r = await handleCronCandles({ authorization: auth, env, deps: deps({ ingest: async () => { throw new Error('boom'); }, termometro: async () => { termoRan = true; return { series: [], registered: 0, resolved: 0, errors: 0, skipped: 0 }; }, log: (l) => logs.push(l) }) });
+  assert.equal(r.status, 207);
+  assert.ok(termoRan);
+  assert.equal(logs.length, 1);
+});
