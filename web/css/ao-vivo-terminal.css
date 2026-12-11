@@ -57,6 +57,16 @@
   .lv.tm table.bank .now { white-space: normal; display: inline-block; line-height: 1.25; }
   .lv.tm table.bank .verdict { white-space: normal; line-height: 1.25; padding: 2px 7px; }
   .lv.tm table.bank .civiz { width: 100%; min-width: 90px; }
+  /* tabela de comparação: valor numa linha, o número entre parênteses ou colchetes na linha de baixo, números alinhados à direita */
+  .lv.tm table.bank td { vertical-align: top; }
+  .lv.tm table.bank td.c-name { min-width: 116px; }
+  .lv.tm table.bank td.c-name .sname { line-height: 1.3; }
+  .lv.tm table.bank td.c-viz { vertical-align: middle; }
+  .lv.tm table.bank td.c-verdict { min-width: 128px; }
+  .lv.tm table.bank td.c-n, .lv.tm table.bank td.c-wr, .lv.tm table.bank td.c-base, .lv.tm table.bank td.c-p { text-align: right; white-space: nowrap; }
+  .lv.tm table.bank th:nth-child(3), .lv.tm table.bank th:nth-child(4), .lv.tm table.bank th:nth-child(6), .lv.tm table.bank th:nth-child(7) { text-align: right; }
+  .lv.tm table.bank .num-dim { display: block; margin-top: 1px; font-size: 0.6875rem; color: var(--ink-mute); white-space: nowrap; }
+  .lv.tm table.bank .verdict { border-radius: 3px; }
 }
 .lv.tm .tm-painel .block-h p { max-width: none; }
 

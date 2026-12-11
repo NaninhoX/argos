@@ -115,7 +115,6 @@
 #page-landing header.hero {
   padding: 76px 0 88px;
   position: relative;
-  background: radial-gradient(900px 520px at 86% -12%, rgba(176, 141, 62, 0.09), transparent 62%);
 }
 #page-landing .hero-grid {
   display: grid;
@@ -124,6 +123,19 @@
   align-items: center;
 }
 #page-landing .hero-grid > * { min-width: 0; }
+/* bandeja de papel quadriculado atrás do Caso real (fios de --grid-line, sem cor nova); some quando o herói empilha */
+@media (min-width: 921px) {
+  #page-landing .hero-grid { position: relative; }
+  #page-landing .hero-grid::before {
+    content: ""; position: absolute; z-index: 0; top: -28px; bottom: -28px; right: -28px;
+    width: calc((100% - 56px) * 0.47 + 56px);
+    border: 1px solid var(--navy-line-soft);
+    background-color: var(--bg);
+    background-image: repeating-linear-gradient(0deg, var(--grid-line) 0 1px, transparent 1px 24px), repeating-linear-gradient(90deg, var(--grid-line) 0 1px, transparent 1px 24px);
+    pointer-events: none;
+  }
+  #page-landing .hero-grid > * { position: relative; z-index: 1; }
+}
 @media (max-width: 920px) {
   #page-landing header.hero { padding: 40px 0 56px; }
   #page-landing .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 36px; }
@@ -237,7 +249,7 @@
 /* Cartão do Caso Real (elevação 3 + 4 camadas responsivas ao hover) */
 #page-landing .query-panel {
   background: var(--bg-elevated);
-  border-radius: 10px;
+  border-radius: 4px;
   overflow: hidden;
   box-shadow: var(--elev-3);
 }
@@ -361,6 +373,7 @@
   color: var(--gold-text);
   margin-bottom: 12px;
 }
+#page-landing .kicker::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 10px; vertical-align: 0.12em; background: var(--gold); }
 #page-landing h2 {
   font-family: var(--serif);
   font-weight: 500;
@@ -397,26 +410,27 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0;
+  border: 1px solid var(--navy-line);
 }
 #page-landing .how-steps li { margin: 0; padding: 0; }
+#page-landing .how-steps li + li { border-top: 1px solid var(--navy-line); }
 #page-landing .step-btn {
   width: 100%;
   text-align: left;
   background: color-mix(in srgb, var(--bg-elevated) 62%, transparent);
-  border: 1px solid var(--navy-line-soft);
-  border-radius: 8px;
+  border: 0;
+  border-radius: 0;
   padding: 20px 22px;
   color: var(--ink);
   transition: background 160ms cubic-bezier(.3, 0, .2, 1), border-color 160ms cubic-bezier(.3, 0, .2, 1), box-shadow 160ms cubic-bezier(.3, 0, .2, 1), transform 160ms cubic-bezier(.3, 0, .2, 1);
 }
 @media (hover: hover) {
-  #page-landing .step-btn:hover { background: var(--bg-elevated); border-color: var(--navy-line); }
+  #page-landing .step-btn:hover { background: var(--bg-elevated); }
 }
 #page-landing .step-btn.active {
   background: var(--bg-elevated);
-  border-color: var(--gold);
-  box-shadow: var(--elev-2);
+  box-shadow: inset 3px 0 0 var(--gold);
 }
 #page-landing .step-btn:active { transform: scale(0.99); }
 #page-landing .how-n {
@@ -470,8 +484,8 @@
   position: sticky;
   top: 88px;
   background: var(--bg-elevated);
-  border-radius: 10px;
-  box-shadow: var(--elev-2);
+  border: 1px solid var(--navy-line);
+  border-radius: 2px;
   padding: 24px 26px;
   min-height: 340px;
   display: flex;
@@ -780,10 +794,10 @@
 
 #page-landing .mx-table { margin-top: 14px; font-family: var(--sans); }
 #page-landing .mx-table summary { cursor: pointer; font-size: 0.78125rem; font-weight: 500; color: var(--gold-bright); padding: 6px 0; }
-#page-landing .mx-table-scroll { overflow-x: auto; max-height: 420px; overflow-y: auto; margin-top: 8px; border: 1px solid var(--navy-line-soft); border-radius: 6px; }
+#page-landing .mx-table-scroll { overflow-x: auto; max-height: 420px; overflow-y: auto; margin-top: 8px; border: 1px solid var(--navy-line); border-radius: 2px; }
 #page-landing table.mx-full { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 0.71875rem; }
 #page-landing table.mx-full th { position: sticky; top: 0; background: var(--bg-elevated); text-align: left; font-weight: 500; color: var(--ink-faint); padding: 8px 10px; border-bottom: 1px solid var(--navy-line); }
-#page-landing table.mx-full td { padding: 6px 10px; color: var(--ink-dim); border-bottom: 1px solid color-mix(in srgb, var(--ink) 4%, transparent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#page-landing table.mx-full td { padding: 6px 10px; color: var(--ink-dim); border-bottom: 1px solid var(--navy-line-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Faixa editorial de método (sem caixas pesadas) */
 #page-landing .method-grid {
@@ -837,14 +851,14 @@
 #page-landing .cal-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  gap: 1px;
   margin-bottom: 20px;
+  background: var(--navy-line);
+  border: 1px solid var(--navy-line);
 }
 @media (max-width: 900px) { #page-landing .cal-stats { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 #page-landing .cal-stat {
   background: var(--bg-elevated);
-  border-radius: 8px;
-  box-shadow: var(--elev-1);
   padding: 18px 20px 16px;
 }
 #page-landing .cal-stat .l {
@@ -1120,7 +1134,7 @@
    RODAPÉ
    ============================================================ */
 #page-landing footer {
-  border-top: 1px solid var(--navy-line-soft);
+  border-top: 2px solid var(--gold);
   padding: 36px 0 48px;
 }
 #page-landing .footer-inner {

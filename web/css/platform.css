@@ -92,10 +92,10 @@
   }
 .dashboard-page .btn {
     font-size: 0.75rem; padding: 9px 18px; border-radius: 4px;
-    border: 1px solid var(--navy-line); background: transparent; color: var(--ink-dim);
+    border: 1px solid var(--hairline); background: var(--tonal); color: var(--ink-dim);
     transition: border-color 0.15s, color 0.15s, background 0.15s;
   }
-@media (hover: hover) { .dashboard-page .btn:hover { border-color: var(--ink-faint); color: var(--ink); } }
+@media (hover: hover) { .dashboard-page .btn:hover { background: var(--tonal-hover); color: var(--ink); } }
 .dashboard-page .btn-primary {
     background: var(--action-bg); color: var(--action-ink); border-color: var(--action-bg); font-weight: 600;
   }
@@ -533,8 +533,8 @@
   .lv .sym .chg { font-size: 0.75rem; font-variant-numeric: tabular-nums; }
   .lv .pos { color: var(--good-ink); } .lv .neg { color: var(--bad-ink); } .lv .flat { color: var(--ink-dim); }
   .lv .zoom { display: inline-flex; gap: 4px; }
-  .lv .zoom button { width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--navy-line); background: transparent; color: var(--ink-dim); font-family: var(--sans); font-size: 0.875rem; cursor: pointer; }
-  @media (hover: hover) { .lv .zoom button:hover { color: var(--ink); border-color: var(--ink-faint); } }
+  .lv .zoom button { width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--hairline); background: transparent; color: var(--ink-dim); font-family: var(--sans); font-size: 0.875rem; cursor: pointer; }
+  @media (hover: hover) { .lv .zoom button:hover { color: var(--ink); background: var(--tonal); } }
   .lv .chart-box { position: relative; height: 580px; background: var(--chart-bg); }
   @media (max-width: 720px) { .lv .chart-box { height: 470px; } }
   .lv #lvChart { position: absolute; inset: 0; }

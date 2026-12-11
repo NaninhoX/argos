@@ -47,6 +47,9 @@
     --scrim: rgba(30, 42, 58, 0.45);
     --shadow-c: #7A6A4C;
     --glow: rgba(30, 42, 58, 0.04);   /* clarão de fundo da landing */
+    --hairline: color-mix(in srgb, var(--ink) 14%, transparent);  /* fio derivado da tinta do texto (plataforma) */
+    --tonal: color-mix(in srgb, var(--ink) 6%, transparent);      /* fundo de ação secundária */
+    --tonal-hover: color-mix(in srgb, var(--ink) 10%, transparent);
 
     /* Escala de elevação em 3 níveis (Fluent 2 em Papel) */
     --elev-1: 0 1px 2px rgba(30, 42, 58, 0.05), 0 0 0 1px rgba(30, 42, 58, 0.08);
@@ -106,6 +109,9 @@
     --scrim: rgba(6, 10, 16, 0.85);
     --shadow-c: #000000;
     --glow: rgba(30, 42, 58, 0.5);
+    --hairline: color-mix(in srgb, var(--ink) 14%, transparent);
+    --tonal: color-mix(in srgb, var(--ink) 6%, transparent);
+    --tonal-hover: color-mix(in srgb, var(--ink) 10%, transparent);
     --elev-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.06);
     --elev-2: 0 14px 32px -10px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
     --elev-3: 0 28px 56px -18px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(212, 177, 92, 0.24);

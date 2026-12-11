@@ -40,6 +40,24 @@
   }
   .dashboard-page .dash-screen,
   .dashboard-page footer.disclaimer { margin-left: var(--rail-w); } /* o aviso legal não fica embaixo do menu */
+
+  /* Site / Plataforma / Tema no pé do menu lateral, compactos e tonais (a faixa de baixo continua abaixo de 1100 px) */
+  #page-dashboard.visible ~ .meta-nav {
+    right: auto; width: var(--rail-w);
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px;
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--bg-elevated); backdrop-filter: none; -webkit-backdrop-filter: none;
+    border-top: 1px solid var(--hairline); border-right: 1px solid var(--navy-line-soft);
+  }
+  .meta-nav button {
+    max-width: none; min-height: 32px; padding: 6px 8px; font-size: 0.75rem;
+    border: 1px solid transparent; background: var(--tonal); color: var(--ink-dim);
+  }
+  .meta-nav button#nav-tema { grid-column: 1 / -1; }
+  @media (hover: hover) { .meta-nav button:not(.active):hover { background: var(--tonal-hover); color: var(--ink); } }
+  .meta-nav button.active { border-color: var(--gold); background: var(--gold-dim); color: var(--gold-bright); }
+  #page-dashboard.page { padding-bottom: 0; }
+  .dashboard-page nav.tabs { padding-bottom: 104px; }
 }
 
 /* ---------------- comandos da tabela dos 72 testes ---------------- */
