@@ -41,6 +41,12 @@ test('ferramentas: leitura técnica, banco de setups e detalhe saem do motor, so
   assert.match(leitura.fonte, /snapshot real/);
   assert.ok(leitura.indicadores.rsi14 > 0 && leitura.indicadores.rsi14 < 100);
   assert.ok(leitura.regime.nome && leitura.regime.criterio);
+  // O lado de cada banda vem pronto: o modelo não deduz a posição a partir do canal de 20 candles.
+  const { fechamento } = leitura.ultimo_candle, n = leitura.niveis_referencia_tecnica_nao_sao_alvos;
+  const lado = (nivel) => (fechamento > nivel ? 'acima' : fechamento < nivel ? 'abaixo' : 'igual');
+  assert.equal(leitura.indicadores.fechamento_vs_banda_superior, lado(n.bollinger_superior));
+  assert.equal(leitura.indicadores.fechamento_vs_banda_inferior, lado(n.bollinger_inferior));
+  assert.ok('posicao_entre_minima_e_maxima_de_20_candles_pct' in leitura.indicadores);
   assert.match(leitura.regra_de_saida, /alvo 2×ATR · stop 1×ATR · 12 candles/);
 
   const banco = parse(await runner.run('consultar_banco_de_setups', ''));
